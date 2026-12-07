@@ -1,0 +1,17 @@
+Dropzone sound effects - all released under CC0 1.0 (public domain).
+
+Gun, reload, rocket and explosion recordings (from the GunLib repository by Deases,
+https://github.com/Deases/GunLib, itself CC0; original freesound.org sources, each CC0):
+  ak.mp3, r_ak.mp3, dryfire.mp3 - "AK47 Shot" by LeMudCrab; AK-47 reload/cock by seroutonin--deprivd; "CLICK_47.wav" by Jaszunio15
+  awp.mp3, r_awp.mp3           - "Sniper Fire.flac" by qubodup; "awp reload sound.mp3" by GFL7
+  deagle.mp3, r_deagle.mp3     - Desert Eagle recordings by areniporgen / elliotlp; reload by TheRichardGamer
+  mp5.mp3, tommy.mp3           - CC0 freesound recordings listed in GunLib's README
+  rpg.mp3, r_rpg.mp3           - "Machine gun and Rocket Assault" by waxsocks; RPG-7 loading by seroutonin--deprivd
+  explosion.mp3                - "explosion2.wav" by IdkMrGarcia
+  silenced.mp3, psilenced.mp3, nadethrow.mp3 - GunLib's suppressed-shot and grenade recordings (CC0 freesound sources listed in GunLib's README)
+  (GunLib's Remington shotgun files are CC BY-NC and were deliberately NOT used.)
+
+Footsteps, impacts, pickaxe wood/stone hits and breaks, cloth, UI and jingle sounds: Kenney (www.kenney.nl) -
+  Impact Sounds, RPG Audio, Interface Sounds and Music Jingles packs, CC0.
+
+Files were trimmed, loudness-normalized and converted to mono MP3.
