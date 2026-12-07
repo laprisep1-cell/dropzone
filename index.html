@@ -1809,10 +1809,10 @@ function netConnect(url){url=(url||'').trim();if(!url){netStatus('off');return}i
   try{if(NET.ws)NET.ws.close()}catch(e){}NET.url=url;try{localStorage.setItem('dz-srv',url)}catch(e){}netStatus('connecting');
   let ws;try{ws=new WebSocket(url)}catch(e){netStatus('error');return}NET.ws=ws;
   ws.onopen=()=>{netSend({t:'hello',name:myName(),outfit:typeof outfit==='number'?outfit:0})};
-  ws.onclose=()=>{if(NET.ws!==ws)return;if(NET.url&&!NET.closing)setTimeout(()=>{if(!NET.ws)netConnect(NET.url)},2500);NET.ws=null;NET.id=null;NET.party=null;NET.lobby=null;try{renderLobby()}catch(e){}NET.queued=false;netStatus('off');if(NET.match){NET.match=null;banner('Lost connection to the server')}renderParty()};
+  ws.onclose=()=>{if(NET.ws!==ws)return;const wasOn=NET.status==='on';NET.fails=wasOn?0:(NET.fails||0)+1;if(NET.url&&!NET.closing)setTimeout(()=>{if(!NET.ws)netConnect(NET.url)},Math.min(30000,2500*Math.max(1,NET.fails)));NET.ws=null;NET.id=null;NET.party=null;NET.lobby=null;try{renderLobby()}catch(e){}NET.queued=false;netStatus(NET.url?'error':'off');if(NET.match){NET.match=null;banner('Lost connection to the server')}renderParty()};
   ws.onerror=()=>netStatus('error');
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}netMsg(m)}}
-function netStatus(s){NET.status=s;const el=$('netSt');if(!el)return;el.textContent=s==='on'?'Online · '+NET.url.replace(/^wss?:\/\//,''):s==='connecting'?'Connecting…':s==='error'?'Could not reach the server — playing offline with bots':'Offline · bots only';el.className=s==='on'?'on':s==='error'?'bad':'';$('partyBox').hidden=s!=='on';$('lobbyBox').hidden=s!=='on';updPlayBtn()}
+function netStatus(s){NET.status=s;const el=$('netSt');if(!el)return;el.textContent=s==='on'?'Online · '+NET.url.replace(/^wss?:\/\//,''):s==='connecting'?'Connecting…':s==='error'?`Can't reach ${NET.url.replace(/^wss?:\/\//,'')} — retrying… (offline bots still work)`:'Offline · bots only';el.className=s==='on'?'on':s==='error'?'bad':'';$('partyBox').hidden=s!=='on';$('lobbyBox').hidden=s!=='on';updPlayBtn()}
 function updPlayBtn(){if(!ready)return;const p=NET.party;let t='Drop in';
   if(NET.status==='on'){if(NET.queued)t=NET.q?`Searching… ${NET.q.players} player${NET.q.players>1?'s':''} · ${NET.q.startIn}s`:'Searching…';else if(p&&p.leader!==NET.id)t='Waiting for leader';else t=NET.mode==='duo'?'Play duos':'Play solo'}
   else if(NET.mode==='duo')t='Drop in · duo with a bot';setPlay(t)}
