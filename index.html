@@ -1083,7 +1083,7 @@ addEventListener('keydown',e=>{K[e.code]=true;if(state!=='play'||paused)return;
   if(e.code==='KeyR')reload();
   if(e.code==='KeyE')interact();
   if(e.code==='KeyG')throwPad();
-  if(e.code==='Space'&&!e.repeat&&pl.alive&&!pl.onG&&(pl.launched||pl.redeploy)&&(pl.drop?pl.redeploy:pl.pos.y-groundH(pl.pos.x,pl.pos.z,pl.pos.y)>2.5)){if(pl.drop){pl.drop=false;pl.redeploy=false;pl.launched=true;sfx('cloth',{vol:.6})}else{pl.drop=true;pl.redeploy=true;pl.freefall=false;pl.launched=true;sfx('cloth',{vol:.7});nz(800,.6,.15,{f2:300})}}
+  if(e.code==='Space'&&!e.repeat&&pl.alive&&!pl.onG&&(pl.drop?pl.redeploy:pl.pos.y-groundH(pl.pos.x,pl.pos.z,pl.pos.y)>(pl.launched?2.5:7))){if(pl.drop){pl.drop=false;pl.redeploy=false;pl.launched=true;sfx('cloth',{vol:.6})}else{pl.drop=true;pl.redeploy=true;pl.freefall=false;pl.launched=true;sfx('cloth',{vol:.7});nz(800,.6,.15,{f2:300})}}
   else if(e.code==='Space'&&pl.drop&&pl.alive){const hA=pl.pos.y-terrainH(pl.pos.x,pl.pos.z);if(pl.freefall){if(hA>6){pl.freefall=false;sfx('cloth',{vol:.7})}}else if(hA<=42){pl.freefall=true;sfx('cloth',{vol:.5});nz(800,.6,.15,{f2:300})}}
   if(e.code==='KeyF'&&!pl.pick&&pl.alive){cancelUse();pl.item=null;pl.pick=true;pl.reload=0;pl.burstLeft=0;stopSrc(pl.rsrc);buildVM();renderSlots();sfx('equip',{vol:.6})}
   if(e.code==='KeyT'){thirdP=!thirdP;syncCam();banner(thirdP?'Third person':'First person')}
