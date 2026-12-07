@@ -272,7 +272,7 @@ const WEAP={
  sniper:{name:'Sniper',dmg:105,rate:1.25,mag:5,spread:.002,auto:false,reload:2.6,pel:1,fov:20,col:0xffb22e,res:15,rec:.05,snd:[1200,.7,.9],sight:.15}
 };
 for(const k in WEAP)WEAP[k].dmg=Math.round(WEAP[k].dmg*(WEAP[k].proj||k==='rocket'||k==='grenadel'?.8:.72)*10)/10;
-const DIFFS={easy:{n:24,acc:.32,react:.95,range:55},normal:{n:32,acc:.48,react:.6,range:65},hard:{n:40,acc:.66,react:.38,range:78}};
+const DIFFS={easy:{n:79,acc:.32,react:.95,range:55},normal:{n:79,acc:.48,react:.6,range:65},hard:{n:79,acc:.66,react:.38,range:78}};
 let DIFF=DIFFS.normal,diffKey='normal';
 for(const k in WEAP)WEAP[k].key=k;
 // sample, playback rate, volume for each weapon's shot, and its reload sample
@@ -377,7 +377,7 @@ sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
 try{const pm=new THREE.PMREMGenerator(ren),es=new THREE.Scene(),sk=sky.clone();es.add(sk);es.add(new THREE.Mesh(new THREE.CircleGeometry(800,24).rotateX(-Math.PI/2).translate(0,-2,0),new THREE.MeshBasicMaterial({color:L(0x4d6a45)})));scene.environment=pm.fromScene(es,0,1,2000).texture;pm.dispose()}catch(e){console.warn('env',e)}
 
 /* ---------- world ---------- */
-const ISL=420,rnd=rng(11);
+const ISL=540,rnd=rng(11);
 const mulb=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 let R=Math.random,RZ=Math.random; // seeded during online match setup so every player gets the same world
 const stdM=o=>new THREE.MeshStandardMaterial(Object.assign({roughness:.88,metalness:0,envMapIntensity:.6},o));
@@ -392,7 +392,7 @@ function gAdd(b){for(let i=Math.floor(b.x0/GC);i<=Math.floor(b.x1/GC);i++)for(le
 function gEach(x0,x1,z0,z1,fn){gStamp++;for(let i=Math.floor(x0/GC);i<=Math.floor(x1/GC);i++)for(let j=Math.floor(z0/GC);j<=Math.floor(z1/GC);j++){const a=grid.get(gk(i,j));if(!a)continue;for(const b of a){if(b._s===gStamp||b.dead)continue;b._s=gStamp;if(fn(b))return true}}return false}
 
 /* --- terrain: baked heightfield --- */
-const TN=360,TE=ISL+60,TS=2*TE/TN,TW=TN+1,TH=new Float32Array(TW*TW);
+const TN=440,TE=ISL+60,TS=2*TE/TN,TW=TN+1,TH=new Float32Array(TW*TW);
 function hh(ix,iz){let h=(Math.imul(ix,374761393)+Math.imul(iz,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
 function vn(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,ux=fx*fx*(3-2*fx),uz=fz*fz*(3-2*fz),a=hh(ix,iz),b=hh(ix+1,iz),c=hh(ix,iz+1),d=hh(ix+1,iz+1);return a+(b-a)*ux+(c-a)*uz+(a-b-c+d)*ux*uz}
 function fbmJ(x,z,o){let v=0,a=.5;for(let i=0;i<o;i++){v+=a*vn(x,z);x=x*2.03+17;z=z*2.03+5;a*=.5}return v}
@@ -403,7 +403,7 @@ function baseH(x,z){
   return h}
 // towns sit on flattened plateaus, linked by dirt roads
 const towns=[];const TR=40;
-for(let t=0;t<400&&towns.length<13;t++){const a=rnd()*6.283,r=Math.sqrt(rnd())*(ISL-85),x=Math.cos(a)*r,z=Math.sin(a)*r;
+for(let t=0;t<400&&towns.length<18;t++){const a=rnd()*6.283,r=Math.sqrt(rnd())*(ISL-85),x=Math.cos(a)*r,z=Math.sin(a)*r;
   if(towns.every(o=>Math.hypot(o[0]-x,o[1]-z)>115))towns.push([x,z,Math.max(3,Math.min(26,baseH(x,z)))])}
 const roads=[];{const seen=new Set();towns.forEach((a,i)=>{towns.map((b,j)=>[j,Math.hypot(a[0]-b[0],a[1]-b[1])]).filter(e=>e[0]!==i).sort((p,q)=>p[1]-q[1]).slice(0,2).forEach(([j])=>{const k=Math.min(i,j)+'-'+Math.max(i,j);if(!seen.has(k)){seen.add(k);roads.push([a,towns[j]])}})})}
 function preH(x,z){
@@ -565,7 +565,7 @@ for(let ti=0;ti<towns.length;ti++){const gs=[],rs=[];for(const r of bldBrk)if(r.
 const deco=new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(decoGs),stdM({vertexColors:true}));deco.castShadow=deco.receiveShadow=true;scene.add(deco);
 // low walls (sandbag style), only on fairly level ground
 const wallGs=[],wallBrk=[];
-for(let i=0;i<320;i++){const a=rnd()*6.283,r=Math.sqrt(rnd())*(ISL-25),x=Math.cos(a)*r,z=Math.sin(a)*r,rot=rnd()<.5;const w=rot?1:6,d=rot?6:1;if(!free(x,z,w,d,2))continue;
+for(let i=0;i<520;i++){const a=rnd()*6.283,r=Math.sqrt(rnd())*(ISL-25),x=Math.cos(a)*r,z=Math.sin(a)*r,rot=rnd()<.5;const w=rot?1:6,d=rot?6:1;if(!free(x,z,w,d,2))continue;
   const hs=[terrainH(x-w/2,z-d/2),terrainH(x+w/2,z+d/2),terrainH(x,z)],y0=Math.min(...hs);if(Math.max(...hs)-y0>.7||y0<.8)continue;
   const wb=addBox(x,z,w,d,1.6,true,false,y0),g0=wallGs.length;
   for(let row=0;row<3;row++)for(let k=0;k<5;k++){const off=-2.4+k*1.2+(row%2?.6:0);if(Math.abs(off)>2.6)continue;
@@ -886,8 +886,8 @@ const PCH=[],_fr=new THREE.Frustum(),_pm=new THREE.Matrix4();let pchF=0;
 function cullProps(){if(++pchF%3)return;_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);_fr.setFromProjectionMatrix(_pm);const px=cam.position.x,pz=cam.position.z;
   for(const c of PCH){const s_=c.sph,near=Math.hypot(s_.center.x-px,s_.center.z-pz)<s_.radius+70;c.im.visible=near||_fr.intersectsSphere(s_)}}
 function scatterProps(){
-  const specs=[{name:'pine',n:720,s:[.8,1.25],box:(x,z,s)=>addBox(x,z,1,1,7*s,false),leaf:.02},{name:'oak',n:260,s:[.8,1.2],box:(x,z,s)=>addBox(x,z,1.2,1.2,5.5*s,false),leaf:.025},
-    {name:'bush',n:440,s:[.8,1.4],box:(x,z,s)=>addBox(x,z,1.6*s,1.6*s,1.1*s,false,true),leaf:.06},{name:'rock0',n:140,s:[.8,1.8],box:(x,z,s)=>addBox(x,z,2.3*s,1.8*s,1.4*s,true)},{name:'rock1',n:140,s:[.8,1.8],box:(x,z,s)=>addBox(x,z,2.3*s,1.8*s,1.4*s,true)}];
+  const specs=[{name:'pine',n:1150,s:[.8,1.25],box:(x,z,s)=>addBox(x,z,1,1,7*s,false),leaf:.02},{name:'oak',n:420,s:[.8,1.2],box:(x,z,s)=>addBox(x,z,1.2,1.2,5.5*s,false),leaf:.025},
+    {name:'bush',n:700,s:[.8,1.4],box:(x,z,s)=>addBox(x,z,1.6*s,1.6*s,1.1*s,false,true),leaf:.06},{name:'rock0',n:220,s:[.8,1.8],box:(x,z,s)=>addBox(x,z,2.3*s,1.8*s,1.4*s,true)},{name:'rock1',n:220,s:[.8,1.8],box:(x,z,s)=>addBox(x,z,2.3*s,1.8*s,1.4*s,true)}];
   const mt=new THREE.Matrix4(),q=new Q();
   for(const sp of specs){const {ms}=part(sp.name);const mats=[],recs=[];const tree=sp.name==='pine'||sp.name==='oak',rock=sp.name.startsWith('rock');
     for(let i=0;i<sp.n*3&&mats.length<sp.n;i++){const a=rnd()*6.283,r=Math.sqrt(rnd())*(ISL-10),x=Math.cos(a)*r,z=Math.sin(a)*r,s=sp.s[0]+rnd()*(sp.s[1]-sp.s[0]);
@@ -933,10 +933,10 @@ function spawnLoot(){
     if(side<2)z=cz+(R()-.5)*(b.z1-b.z0)*.8;
     const t=randLootType();makeLoot(t,x,z,t==='weapon'?randWeapon():null)}
   for(const p of POIS)for(let i=0;i<6;i++){const a=R()*6.283,r=6+R()*p.R,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(terrainH(x,z)<.8||!free(x,z,1,1,.3))continue;const t=randLootType();makeLoot(t,x,z,t==='weapon'?randWeapon():null,undefined,randRar(1))}
-  for(let i=0;i<160;i++){const a=R()*6.283,r=Math.sqrt(R())*(ISL-25),x=Math.cos(a)*r,z=Math.sin(a)*r;if(terrainH(x,z)<1.5||!free(x,z,1,1,.5))continue;const t=randLootType();makeLoot(t,x,z,t==='weapon'?randWeapon():null)}
+  for(let i=0;i<260;i++){const a=R()*6.283,r=Math.sqrt(R())*(ISL-25),x=Math.cos(a)*r,z=Math.sin(a)*r;if(terrainH(x,z)<1.5||!free(x,z,1,1,.5))continue;const t=randLootType();makeLoot(t,x,z,t==='weapon'?randWeapon():null)}
   for(const l of loot.slice())if(l.type==='weapon'){const a=R()*6.283;makeLoot('ammo',l.x+Math.cos(a)*.9,l.z+Math.sin(a)*.9,AT[l.k],l.y)}
   for(const bd of BLD)if(R()<.35){const f=(R()*bd.nf)|0,L=bd.B+f*FH;for(let t_=0;t_<6;t_++){const x=bd.x+(R()-.5)*(bd.W-2.4),z=bd.z+(R()-.5)*(bd.D-2.4);if(Math.abs(groundH(x,z,L+.2)-L)>.05)continue;makeLoot('abox',x,z,null,L);break}}
-  for(let i=0;i<60;i++){const a=R()*6.283,r=Math.sqrt(R())*(ISL-25),x=Math.cos(a)*r,z=Math.sin(a)*r;if(terrainH(x,z)<1.5||!free(x,z,1,1,.5))continue;makeLoot('abox',x,z,null)}
+  for(let i=0;i<100;i++){const a=R()*6.283,r=Math.sqrt(R())*(ISL-25),x=Math.cos(a)*r,z=Math.sin(a)*r;if(terrainH(x,z)<1.5||!free(x,z,1,1,.5))continue;makeLoot('abox',x,z,null)}
 }
 
 /* ---------- bots ---------- */
@@ -1005,7 +1005,7 @@ function buildVM(){
 }
 
 /* ---------- zone ---------- */
-const PH=[[50,42,Math.round(ISL*.6),1],[40,34,Math.round(ISL*.37),2],[30,27,Math.round(ISL*.21),4],[24,21,Math.round(ISL*.1),6],[18,16,Math.round(ISL*.035),9],[12,12,0,12]];
+const PH=[[70,50,Math.round(ISL*.6),1],[40,34,Math.round(ISL*.37),2],[30,27,Math.round(ISL*.21),4],[24,21,Math.round(ISL*.1),6],[18,16,Math.round(ISL*.035),9],[12,12,0,12]];
 const zone={i:0,st:'wait',t:0,r:ISL+12,cx:0,cz:0,or:0,ox:0,oz:0,nr:0,nx:0,nz:0};
 let boltT=3;
 function nextZone(){const p=PH[zone.i];const maxOff=Math.max(0,zone.r-p[2])*.75,a=RZ()*6.283,o=RZ()*maxOff;
@@ -1650,7 +1650,7 @@ function drawMini(){const S=mm.width,c=mx,px=pl.pos.x,pz=pl.pos.z,k=S/(2*MV);
   stormDraw(c,(x,z)=>[(x-px+MV)*k,(z-pz+MV)*k],k,S);
   for(const b of bots)if(b.alive&&b.team===pl.team){const x=(b.pos.x-px+MV)*k,y=(b.pos.z-pz+MV)*k;if(x<0||y<0||x>S||y>S)continue;c.fillStyle='#4fc3ff';c.strokeStyle='#0a1d57';c.lineWidth=3;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke()}
   c.save();c.translate(S/2,S/2);c.rotate(-pl.yaw);c.fillStyle='#fff23d';c.strokeStyle='#0a1d57';c.lineWidth=3;c.beginPath();c.moveTo(0,-15);c.lineTo(11,11);c.lineTo(0,5);c.lineTo(-11,11);c.closePath();c.fill();c.stroke();c.restore()}
-const TOWN_NAMES=['Harbor Heights','Pinewood','Sunset Row','Quarry Flats','Lagoon Point','Dusty Depot','Maple Market','Ridgeview','Cobalt Corner','Saltmarsh','Briar Hollow','Lookout Lane','Tumble Town'];
+const TOWN_NAMES=['Harbor Heights','Foxglove Farms','Copper Creek','Windmill Way','Rusty Rapids','Hilltop Haven','Pinewood','Sunset Row','Quarry Flats','Lagoon Point','Dusty Depot','Maple Market','Ridgeview','Cobalt Corner','Saltmarsh','Briar Hollow','Lookout Lane','Tumble Town'];
 const bmc=$('bm'),bmx=bmc.getContext('2d');
 function drawBig(){const S=bmc.width,c=bmx,R=ISL+40,k=S/(2*R);c.drawImage(base,W2M(-R),W2M(-R),W2M(R)-W2M(-R),W2M(R)-W2M(-R),0,0,S,S);const mp=(x,z)=>[(x+R)*k,(z+R)*k];stormDraw(c,mp,k,S);
   c.save();c.font='italic 800 24px "Barlow Condensed",sans-serif';c.textAlign='center';c.fillStyle='#fff';c.shadowColor='rgba(0,0,0,.8)';c.shadowBlur=5;towns.forEach((t,i)=>{const [x,y]=mp(t[0],t[1]);c.fillText(TOWN_NAMES[i%TOWN_NAMES.length].toUpperCase(),x,y-30)});c.fillStyle='#fff23d';c.font='italic 900 24px "Barlow Condensed",sans-serif';for(const p of POIS){const [x,y]=mp(p.x,p.z);c.beginPath();for(let i=0;i<10;i++){const a=i/10*Math.PI*2-Math.PI/2,r=i%2?4:9;c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}c.closePath();c.fill();c.fillText(p.name.toUpperCase(),x,y-14)}c.restore();
@@ -1826,7 +1826,7 @@ function renderLobby(){const box=$('lInfo');if(!box)return;const l=NET.lobby,own
   box.textContent='';if(!l){box.textContent='Make a private match just for your friends (1v1s, customs).';return}
   const c=document.createElement('div');c.className='code';c.textContent=l.code;c.title='Click to copy';c.onclick=()=>{try{navigator.clipboard.writeText(l.code);toast('Lobby code copied',0x7fd0ff)}catch(e){}};box.append(c);
   for(const m of l.members){const d=document.createElement('div');d.className='mem';d.textContent=(m.id===l.owner?'★ ':'')+m.name+(m.id===NET.id?' (you)':'');box.append(d)}
-  const d=document.createElement('div');d.className='hint';d.textContent=`${l.mode==='duo'?'Duos':'Free for all'} · bots ${l.bots?'on (fill to 40)':'off'}`+(own?'':' · waiting for the owner to start');box.append(d);
+  const d=document.createElement('div');d.className='hint';d.textContent=`${l.mode==='duo'?'Duos':'Free for all'} · bots ${l.bots?'on (fill to 80)':'off'}`+(own?'':' · waiting for the owner to start');box.append(d);
   document.querySelectorAll('#lMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===l.mode));document.querySelectorAll('#lBots button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.b==='1')===l.bots))}
 function syncMode(){document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===NET.mode));try{localStorage.setItem('dz-mode',NET.mode)}catch(e){}updPlayBtn()}
 function netMsg(m){switch(m.t){
