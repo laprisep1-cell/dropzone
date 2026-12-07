@@ -1118,10 +1118,11 @@ function muzzleWorld(out){if(thirdP&&av&&av.muz){av.root.updateMatrixWorld(true)
 function impact(h,dir){{const s=spatial(h.point,45,4);if(s)sfx(h.terrain?'hit_dirt':'hit_wall',{dest:s.dest,vol:.6,vary:.2})}const n=h.terrain?h.normal:h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):new V3(0,1,0);
   emit('add',h.point,5,{col:HDR(3,2.2,1),speed:6,life:.18,size:.12,size1:.02,grav:12,dir:n,dirS:4});
   emit('norm',h.point,3,{col:h.terrain?L(0xb8a374):L(0xd8cfc0),speed:1.2,up:1,life:.6,size:.25,size1:.9,grav:-.5,dir:n,dirS:1})}
+const gliding=()=>pl.drop&&!!plGlider&&plGlider.visible;
 function fire(){
   if(pl.item){startUse();return}
   if(pl.pick){swing();return}
-  const w=cur();if(!w||!pl.alive||pl.drop||pl.reload>0||pl.cool>0||vs.equip>.5||pl.burstLeft>0)return;
+  const w=cur();if(!w||!pl.alive||(pl.drop&&!gliding())||pl.reload>0||pl.cool>0||vs.equip>.5||pl.burstLeft>0)return;
   if(w.mag<=0){sfx('dryfire',{vol:.6})||tone(120,.05,.08);reload();return}
   pl.cool=w.d.rate;shootOnce(w);
   if(w.d.burst){pl.burstLeft=w.d.burst-1;pl.burstT=.075}
@@ -1330,7 +1331,7 @@ function updPlayer(dt){
 }
 function camUpdate(dt){
   vs.slide+=((pl.slide>0?1:0)-vs.slide)*Math.min(1,dt*10);shake=Math.max(0,shake-dt*2.5);
-  const w=cur(),A=w?AIM[w.k]:null,wantAds=!!(ads&&w&&!pl.drop&&pl.alive&&pl.reload<=0);
+  const w=cur(),A=w?AIM[w.k]:null,wantAds=!!(ads&&w&&(!pl.drop||gliding())&&pl.alive&&pl.reload<=0);
   vs.ads+=((wantAds?1:0)-vs.ads)*Math.min(1,dt*(A?A.adsT:14));const a=vs.ads;vs.t+=dt;
   const br=A?A.sway*a*(pl.crouch?.5:1):0;
   const spd=Math.hypot(pl.vel.x,pl.vel.z),T=vs.t;
@@ -1349,7 +1350,7 @@ function camUpdate(dt){
   const sight=A?A.sight:'',full=wantAds&&a>.85,s6=full&&sight==='scope6',s2=full&&sight==='scope2';
   $('scope').hidden=!s6;$('ov2').hidden=!s2;$('ovDot').hidden=true;$('ovHolo').hidden=true;$('ovRk').hidden=!(full&&sight==='rocket');
   $('xh').style.opacity=wantAds?((sight==='dot'||sight==='holo')&&!thirdP?1:thirdP&&!s2&&!s6?.7:0):1;updXh();
-  vmRoot.visible=!thirdP&&!s6&&!s2&&pl.alive&&!pl.drop&&(!!w||pl.pick);
+  vmRoot.visible=!thirdP&&!s6&&!s2&&pl.alive&&(!pl.drop||gliding())&&(!!w||pl.pick);
   vs.kick+=(0-vs.kick)*Math.min(1,dt*14);vs.kickR+=(0-vs.kickR)*Math.min(1,dt*10);vs.sx*=Math.pow(.0005,dt);vs.sy*=Math.pow(.0005,dt);
   vs.equip=Math.max(0,vs.equip-dt*(A?A.equip:4));vs.land=Math.max(0,vs.land-dt*3);vs.fire+=dt;
   const bobA=pl.onG?Math.min(1,spd/7)*(1-a*.85):0,sp=vs.sprint;
@@ -1392,7 +1393,23 @@ function acquire(b){
   const Ls=c.map(o=>({o,d:Math.hypot(o.pos.x-b.pos.x,o.pos.z-b.pos.z)})).filter(e=>e.d<DIFF.range).sort((a,z)=>a.d-z.d);
   for(const e of Ls.slice(0,5)){if(!blocked(b.pos.x,b.pos.y+(b.crouch?1.2:1.7),b.pos.z,e.o.pos.x,e.o.pos.y+(e.o.isP?pl.eye-.25:e.o.crouch?.95:1.4),e.o.pos.z))return e.o}
   return null}
+/* building navigation for bots: leave through doors, break out if still stuck */
+function bldAt(x,z,m){m=m||0;for(const d of BLD)if(Math.abs(x-d.x)<d.W/2+m&&Math.abs(z-d.z)<d.D/2+m)return d;return null}
+function doorPts(d){if(!d._dp)d._dp=d.doors.map(([sd,q])=>{const c=sd<2?d.x-d.W/2+(q+.5)*PW:d.z-d.D/2+(q+.5)*PW;
+  return sd===0?{ix:c,iz:d.z-d.D/2+1.4,ox:c,oz:d.z-d.D/2-1.6}:sd===1?{ix:c,iz:d.z+d.D/2-1.4,ox:c,oz:d.z+d.D/2+1.6}:sd===2?{ix:d.x-d.W/2+1.4,iz:c,ox:d.x-d.W/2-1.6,oz:c}:{ix:d.x+d.W/2-1.4,iz:c,ox:d.x+d.W/2+1.6,oz:c}});return d._dp}
+function navAdjust(b,mx,mz){const d=bldAt(b.pos.x,b.pos.z,-.2);
+  if(!d){const o=bldAt(b.pos.x,b.pos.z,2.5);if(!o||b.pos.y>o.B+2.2)return null; // outside next to a building: slide around it instead of walking into it
+    const rx=(b.pos.x-o.x)/(o.W/2),rz=(b.pos.z-o.z)/(o.D/2),nx=Math.abs(rx)>Math.abs(rz)?Math.sign(rx):0,nz=nx?0:Math.sign(rz),dn=mx*nx+mz*nz;if(dn>=0)return null;
+    let tx=mx-nx*dn,tz=mz-nz*dn,tl=Math.hypot(tx,tz);if(tl<.3){tx=nz?1:0;tz=nx?1:0;if((b.strafe||1)<0){tx=-tx;tz=-tz}tl=1}return [tx/tl*.95+nx*.15,tz/tl*.95+nz*.15]}
+  if(b.pos.y>d.B+2.2)return null;
+  const fx=b.pos.x+mx*30,fz=b.pos.z+mz*30;if(Math.abs(fx-d.x)<d.W/2&&Math.abs(fz-d.z)<d.D/2)return null; // goal is inside: fine
+  let best=null,bd=1e9;for(const p of doorPts(d)){const dd=Math.hypot(p.ix-b.pos.x,p.iz-b.pos.z)+Math.hypot(p.ox-fx,p.oz-fz)*.3;if(dd<bd){bd=dd;best=p}}if(!best)return null;
+  const near=Math.hypot(best.ix-b.pos.x,best.iz-b.pos.z)<1.1||b.doorStage===best;b.doorStage=near?best:null;const tx=near?best.ox:best.ix,tz=near?best.oz:best.iz,dx=tx-b.pos.x,dz=tz-b.pos.z,l=Math.hypot(dx,dz)||1;return [dx/l,dz/l]}
+function breakOut(b,mx,mz){const o=new V3(b.pos.x,b.pos.y+1.2,b.pos.z),dir=new V3(mx,0,mz).normalize();const h=castRay(o,dir,2.4,solids);if(!h)return false;const r=brkAt(h);if(!r||r.name==='Tree'||r.name==='Rock')return false;
+  b.yaw=Math.atan2(-mx,-mz);hitBrk(r,r.hp+1,h.point,null,false,Math.hypot(b.pos.x-pl.pos.x,b.pos.z-pl.pos.z)>40);return true}
 function pickWp(b){
+  pickWp0(b);for(let t=0;t<6&&b.wp&&bldAt(b.wp.x,b.wp.z,1);t++){const d=bldAt(b.wp.x,b.wp.z,1),dx=b.wp.x-d.x,dz=b.wp.z-d.z;if(Math.abs(dx)/d.W>Math.abs(dz)/d.D)b.wp.x=d.x+Math.sign(dx||1)*(d.W/2+3);else b.wp.z=d.z+Math.sign(dz||1)*(d.D/2+3)}}
+function pickWp0(b){
   const inNext=Math.hypot(b.pos.x-zone.nx,b.pos.z-zone.nz)<zone.nr*.85;
   let x,z;
   if(!inNext||Math.random()<.4){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*Math.max(3,zone.nr*.75);x=zone.nx+Math.cos(a)*r;z=zone.nz+Math.sin(a)*r}
@@ -1424,13 +1441,15 @@ function updBot(b,dt){
   if(out||(!b.tgt&&!b.heard)){if(!b.wp||b.wpT<=0||Math.hypot(b.wp.x-b.pos.x,b.wp.z-b.pos.z)<2||(out&&Math.hypot(b.wp.x-zone.nx,b.wp.z-zone.nz)>zone.nr))pickWp(b);
     const dx=b.wp.x-b.pos.x,dz=b.wp.z-b.pos.z,d=Math.hypot(dx,dz)||1;
     if(out||!b.tgt){mx_=dx/d;mz_=dz/d;spd=out?6.5:4.6}if(!face)face=[dx,dz]}
-  const l=Math.hypot(mx_,mz_);if(l>0){mx_/=l;mz_/=l}
+  {const ib=bldAt(b.pos.x,b.pos.z,.3);if(ib&&out){b.inStorm=(b.inStorm||0)+dt;if(b.inStorm>2.5){b.inStorm=0;const zx=zone.nx-b.pos.x,zz=zone.nz-b.pos.z,zl=Math.hypot(zx,zz)||1;
+    if(!breakOut(b,zx/zl,zz/zl))for(const [ax,az] of [[1,0],[-1,0],[0,1],[0,-1]].sort((p,q)=>(q[0]*zx+q[1]*zz)-(p[0]*zx+p[1]*zz)))if(breakOut(b,ax,az))break}}else b.inStorm=0}
+  const l=Math.hypot(mx_,mz_);if(l>0){mx_/=l;mz_/=l;const na=navAdjust(b,mx_,mz_);if(na){mx_=na[0];mz_=na[1];if(!b.tgt||!b.vis)face=[mx_,mz_]}}
   const ox=g.position.x,oz=g.position.z;
   {const ns=Math.max(1,Math.ceil(spd*dt/.15));for(let k=0;k<ns;k++){g.position.x+=mx_*spd*dt/ns;g.position.z+=mz_*spd*dt/ns;collide(g.position,.45,g.position.y+.62)}}if(terrainH(g.position.x,g.position.z)<.2){g.position.x=ox;g.position.z=oz;b.wp=null}g.position.y=groundH(g.position.x,g.position.z,g.position.y+.6);
   for(const o of bots)if(o!==b&&o.alive&&!o.drop){const dx=b.pos.x-o.pos.x,dz=b.pos.z-o.pos.z,d=Math.hypot(dx,dz);if(d<.9&&d>0){b.pos.x+=dx/d*(.9-d)*.5;b.pos.z+=dz/d*(.9-d)*.5}}
   const real=Math.hypot(g.position.x-ox,g.position.z-oz)/Math.max(dt,1e-4);b.spd+=(real-b.spd)*Math.min(1,dt*10);
   b.stepA=(b.stepA||0)+real*dt;if(b.stepA>(b.spd>4?2.4:1.7)){b.stepA=0;if(Math.hypot(b.pos.x-pl.pos.x,b.pos.z-pl.pos.z)<42)stepSound(new V3(b.pos.x,b.pos.y+.1,b.pos.z),'f'+b.i,b.spd>4)}
-  b.stuckT+=dt;if(b.stuckT>1){if(Math.hypot(b.pos.x-b.lx,b.pos.z-b.lz)<1.2&&l>0){b.wp=null;b.strafe*=-1}b.lx=b.pos.x;b.lz=b.pos.z;b.stuckT=0}
+  b.stuckT+=dt;if(b.stuckT>1){if(Math.hypot(b.pos.x-b.lx,b.pos.z-b.lz)<1.2&&l>0){b.stuckN=(b.stuckN||0)+1;if(b.stuckN>=(out?1:2)&&bldAt(b.pos.x,b.pos.z,.5)&&breakOut(b,mx_,mz_))b.stuckN=0;else{b.wp=null;b.strafe*=-1;b.doorStage=null}}else b.stuckN=0;b.lx=b.pos.x;b.lz=b.pos.z;b.stuckT=0}
   if(face){const ty=Math.atan2(-face[0],-face[1]);let dy=ty-b.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.yaw+=dy*Math.min(1,dt*8)}
   g.rotation.y=b.yaw;
   if(b.spd>.8){if(b.crouch&&b.acts.CrouchWalk){setAnim(b,'CrouchWalk');b.acts.CrouchWalk.timeScale=Math.max(.7,b.spd/2.6)}else{setAnim(b,'Run');b.acts.Run.timeScale=Math.max(.6,b.spd/5.5)}}else setAnim(b,b.crouch?'Crouch':'Idle');b.meshes[0].position.y=b.anim==='Crouch'||b.anim==='CrouchWalk'?.9:1.3;
@@ -1445,7 +1464,7 @@ function updBot(b,dt){
     const t=b.tgt,dx=t.pos.x-b.pos.x,dz=t.pos.z-b.pos.z,d=Math.hypot(dx,dz);const w=b.w;
     if(!(w.pel>1&&d>26)){
       b.cool=w.rate*(w.auto?1.5:1.25)+Math.random()*.15;b.burstN=(b.burstN||0)+1;if(w.auto&&b.burstN>=3+((Math.random()*5)|0)){b.burstN=0;b.cool+=.3+Math.random()*.6}else if(!w.auto&&Math.random()<.25)b.cool+=.2+Math.random()*.5;b.spray++;b.mag--;if(b.mag<=0){b.reload=w.reload;const s=spatial(new V3(b.pos.x,b.pos.y+1.2,b.pos.z),28,4);if(s)sfx(WREL[w.key],{dest:s.dest,vol:.6})}b.rec=1;
-      const tv=t.isP?Math.hypot(t.vel.x,t.vel.z):(t.spd||3);const pvx=t.isP?t.vel.x:0,pvz=t.isP?t.vel.z:0,perp=Math.abs(pvx*dz-pvz*dx)/(d||1);let p=DIFF.acc*.8*(1-d/(b.k==='sniper'||b.k==='hunting'||b.k==='dmr'?210:110))*(.3+.7*Math.min(1,(b.trk||0)/1.8))/(1+perp*.09)/(1+(w.auto?b.spray*.05:0))*(b.flinch>0?.6:1)*(tv>5?.85:1)*(w.pel>1?1.3:1)*(t.isP&&ads?.9:1)*(t.isP&&pl.crouch?.85:1)*(t.crouch?.85:1);p=Math.max(.03,Math.min(.7,p));
+      const tv=t.isP?Math.hypot(t.vel.x,t.vel.z):(t.spd||3);const pvx=t.isP?t.vel.x:0,pvz=t.isP?t.vel.z:0,perp=Math.abs(pvx*dz-pvz*dx)/(d||1);let p=DIFF.acc*1.05*(1-d/(b.k==='sniper'||b.k==='hunting'||b.k==='dmr'?210:110))*(.5+.5*Math.min(1,(b.trk||0)/1.1))/(1+perp*.09)/(1+(w.auto?b.spray*.05:0))*(b.flinch>0?.6:1)*(tv>5?.85:1)*(w.pel>1?1.3:1)*(t.isP&&ads?.9:1)*(t.isP&&pl.crouch?.85:1)*(t.crouch?.85:1);p=Math.max(.04,Math.min(.8,p));
       g.updateMatrixWorld(true);const from=b.muz.getWorldPosition(new V3());
       if(w.proj){if(d>7){const aim=new V3(t.pos.x,t.pos.y+.5,t.pos.z).add(new V3(gauss(),gauss()*.3,gauss()).multiplyScalar((1-DIFF.acc)*d*.06));if(w.proj==='nade'){const hx=t.pos.x-from.x,hz=t.pos.z-from.z,hd=Math.hypot(hx,hz)||1,th=.5*Math.asin(Math.min(1,20*hd/900))+.04;spawnNade(from,new V3(hx/hd*Math.cos(th),Math.sin(th),hz/hd*Math.cos(th)),b)}else spawnRocket(from,aim.sub(from).normalize(),b);emit('add',from,1,{col:HDR(3,2.2,1.2),tex:flashTex,life:.08,size:1.4,size1:.5})}}else{
       const hit=Math.random()<p;
@@ -1453,7 +1472,7 @@ function updBot(b,dt){
       tracer(from,to,t.isP?HDR(4,1.8,1):undefined);
       emit('add',from,1,{col:HDR(3,2.2,1.2),tex:flashTex,life:.06,size:w.pel>1?1.1:.75,size1:.4});
       if(NET.match)netEv({e:'sh',s:b.nid,f:arr(from),to:arr(to),k:b.k,v:t.human?t.nid:undefined});shotSound(w,from,'s'+b.i);alertBots(b.pos,w.quiet?35:90,b);if(!hit&&t.isP)whiz(from,to);
-      if(hit){let dmg=w.dmg*(w.pel>1?w.pel*.75*Math.max(.15,1-d/26):1)*(Math.random()<.08?1.6:1);if(t.isP)dmg*=diffKey==='easy'?.4:diffKey==='hard'?.75:.55;hurt(t,dmg,b,w.name)}
+      if(hit){let dmg=w.dmg*(w.pel>1?w.pel*.75*Math.max(.15,1-d/26):1)*(Math.random()<.08?1.6:1);if(t.isP)dmg*=diffKey==='easy'?.5:diffKey==='hard'?.95:.72;hurt(t,dmg,b,w.name)}
       else if(!t.isP||Math.random()<.5){const h=castRay(from,to.clone().sub(from).normalize(),from.distanceTo(to)+20,solids);if(h&&h.distance<120)impact(h)}}}}
   if(Math.hypot(b.pos.x-zone.cx,b.pos.z-zone.cz)>zone.r){b.zAcc+=dt;if(b.zAcc>=1){b.zAcc-=1;hurt(b,zdps(),'storm')}}else b.zAcc=0;
 }
@@ -1790,10 +1809,10 @@ function netConnect(url){url=(url||'').trim();if(!url){netStatus('off');return}i
   try{if(NET.ws)NET.ws.close()}catch(e){}NET.url=url;try{localStorage.setItem('dz-srv',url)}catch(e){}netStatus('connecting');
   let ws;try{ws=new WebSocket(url)}catch(e){netStatus('error');return}NET.ws=ws;
   ws.onopen=()=>{netSend({t:'hello',name:myName(),outfit:typeof outfit==='number'?outfit:0})};
-  ws.onclose=()=>{if(NET.ws!==ws)return;NET.ws=null;NET.id=null;NET.party=null;NET.queued=false;netStatus('off');if(NET.match){NET.match=null;banner('Lost connection to the server')}renderParty()};
+  ws.onclose=()=>{if(NET.ws!==ws)return;if(NET.url&&!NET.closing)setTimeout(()=>{if(!NET.ws)netConnect(NET.url)},2500);NET.ws=null;NET.id=null;NET.party=null;NET.lobby=null;try{renderLobby()}catch(e){}NET.queued=false;netStatus('off');if(NET.match){NET.match=null;banner('Lost connection to the server')}renderParty()};
   ws.onerror=()=>netStatus('error');
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}netMsg(m)}}
-function netStatus(s){NET.status=s;const el=$('netSt');if(!el)return;el.textContent=s==='on'?'Online · '+NET.url.replace(/^wss?:\/\//,''):s==='connecting'?'Connecting…':s==='error'?'Could not reach the server — playing offline with bots':'Offline · bots only';el.className=s==='on'?'on':s==='error'?'bad':'';$('partyBox').hidden=s!=='on';updPlayBtn()}
+function netStatus(s){NET.status=s;const el=$('netSt');if(!el)return;el.textContent=s==='on'?'Online · '+NET.url.replace(/^wss?:\/\//,''):s==='connecting'?'Connecting…':s==='error'?'Could not reach the server — playing offline with bots':'Offline · bots only';el.className=s==='on'?'on':s==='error'?'bad':'';$('partyBox').hidden=s!=='on';$('lobbyBox').hidden=s!=='on';updPlayBtn()}
 function updPlayBtn(){if(!ready)return;const p=NET.party;let t='Drop in';
   if(NET.status==='on'){if(NET.queued)t=NET.q?`Searching… ${NET.q.players} player${NET.q.players>1?'s':''} · ${NET.q.startIn}s`:'Searching…';else if(p&&p.leader!==NET.id)t='Waiting for leader';else t=NET.mode==='duo'?'Play duos':'Play solo'}
   else if(NET.mode==='duo')t='Drop in · duo with a bot';setPlay(t)}
@@ -1803,11 +1822,18 @@ function renderParty(){const box=$('pInfo');if(!box)return;const p=NET.party;$('
   for(const m of p.members){const d=document.createElement('div');d.className='mem';d.textContent=(m.id===p.leader?'★ ':'')+m.name+(m.id===NET.id?' (you)':'');box.append(d)}
   if(p.members.length<2){const d=document.createElement('div');d.className='hint';d.textContent='Share this code with a friend so they can join your duo.';box.append(d)}
   if(p.members.length>1&&NET.mode!=='duo'){NET.mode='duo';syncMode()}updPlayBtn()}
+function renderLobby(){const box=$('lInfo');if(!box)return;const l=NET.lobby,own=l&&l.owner===NET.id;$('lCreate').hidden=!!l;$('lJoinRow').hidden=!!l;$('lLeave').hidden=!l;$('lCtl').hidden=!own;$('lStart').hidden=!own;
+  box.textContent='';if(!l){box.textContent='Make a private match just for your friends (1v1s, customs).';return}
+  const c=document.createElement('div');c.className='code';c.textContent=l.code;c.title='Click to copy';c.onclick=()=>{try{navigator.clipboard.writeText(l.code);toast('Lobby code copied',0x7fd0ff)}catch(e){}};box.append(c);
+  for(const m of l.members){const d=document.createElement('div');d.className='mem';d.textContent=(m.id===l.owner?'★ ':'')+m.name+(m.id===NET.id?' (you)':'');box.append(d)}
+  const d=document.createElement('div');d.className='hint';d.textContent=`${l.mode==='duo'?'Duos':'Free for all'} · bots ${l.bots?'on (fill to 40)':'off'}`+(own?'':' · waiting for the owner to start');box.append(d);
+  document.querySelectorAll('#lMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===l.mode));document.querySelectorAll('#lBots button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.b==='1')===l.bots))}
 function syncMode(){document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===NET.mode));try{localStorage.setItem('dz-mode',NET.mode)}catch(e){}updPlayBtn()}
 function netMsg(m){switch(m.t){
   case 'welcome':NET.id=m.id;netStatus('on');break;
   case 'party':NET.party=m;NET.queued=!!m.queued;if(!m.queued)NET.q=null;if(m.mode&&m.members.length>1)NET.mode=m.mode;syncMode();renderParty();break;
   case 'qstat':NET.q=m;updPlayBtn();break;
+  case 'lobby':NET.lobby=m;renderLobby();break;
   case 'err':toast(m.msg,0xff6a4a);break;
   case 'match':NET.queued=false;NET.q=null;startOnline(m);break;
   case 'host':if(m.id===NET.id&&NET.match){NET.host=true;for(const b of bots)if(!b.human){b.remote=false;b.tgt=null;b.drop=b.anim==='Fall'}banner('You are now hosting the bots')}break;
@@ -1862,11 +1888,17 @@ function leaveOnline(){if(NET.match){netSend({t:'leave'});NET.match=null;NET.hos
  const d=document.createElement('div');d.id='mpbox';d.innerHTML=`<h3>Mode</h3><div class="seg" id="modeSeg"><button data-m="solo">Solo</button><button data-m="duo">Duos</button></div>
 <div id="netSt">Offline · bots only</div>
 <div id="partyBox" hidden><h3>Party</h3><div id="pInfo"></div><button class="btn2 wide" id="pCreate">Create invite code</button><div class="row"><input id="pCode" maxlength="6" placeholder="Friend's code" autocomplete="off"><button class="btn2" id="pJoin">Join</button></div><button class="btn2 wide" id="pLeave" hidden>Leave party</button></div>
+<div id="lobbyBox" hidden><h3>Private lobby</h3><div id="lInfo"></div><button class="btn2 wide" id="lCreate">Create private lobby</button><div class="row" id="lJoinRow"><input id="lCode" maxlength="6" inputmode="numeric" placeholder="6-digit code" autocomplete="off"><button class="btn2" id="lJoin">Join</button></div>
+<div id="lCtl" hidden><div class="seg" id="lMode"><button data-m="solo">1v1 / FFA</button><button data-m="duo">Duos</button></div><div class="seg" id="lBots"><button data-b="0">No bots</button><button data-b="1">Bots</button></div></div>
+<button class="btn2 wide" id="lStart" hidden style="background:#ffe24a;color:#0b1b55">Start match</button><button class="btn2 wide" id="lLeave" hidden>Leave lobby</button></div>
 <details id="srvBox"><summary>Online server</summary><div class="row"><input id="srvIn" placeholder="wss://your-server.onrender.com"><button class="btn2" id="srvGo">Connect</button></div></details>`;
  $('menu').append(d);d.addEventListener('keydown',e=>e.stopPropagation());
  d.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{if(NET.party&&NET.party.members.length>1&&b.dataset.m==='solo'){toast('Leave the party to play solo',0xffd84a);return}NET.mode=b.dataset.m;syncMode();if(NET.party&&NET.party.leader===NET.id)netSend({t:'mode',mode:NET.mode})});
  $('pCreate').onclick=()=>{NET.mode='duo';syncMode();netSend({t:'pcreate'})};$('pJoin').onclick=()=>{const c=$('pCode').value.trim().toUpperCase();if(c.length===6)netSend({t:'pjoin',code:c});else toast('Codes are 6 characters',0xffd84a)};
- $('pLeave').onclick=()=>netSend({t:'pleave'});$('srvGo').onclick=()=>netConnect($('srvIn').value);$('srvIn').value=NET.url;syncMode();if(NET.url)setTimeout(()=>netConnect(NET.url),300)}
+ $('pLeave').onclick=()=>netSend({t:'pleave'});
+ $('lCreate').onclick=()=>netSend({t:'hello',name:myName(),outfit:typeof outfit==='number'?outfit:0})||netSend({t:'lcreate'});$('lJoin').onclick=()=>{const c=$('lCode').value.replace(/\D/g,'');if(c.length===6){netSend({t:'hello',name:myName(),outfit:typeof outfit==='number'?outfit:0});netSend({t:'ljoin',code:c})}else toast('Lobby codes are 6 digits',0xffd84a)};
+ $('lLeave').onclick=()=>{netSend({t:'lleave'});NET.lobby=null;renderLobby()};$('lStart').onclick=()=>netSend({t:'lstart'});
+ d.querySelectorAll('#lMode button').forEach(b=>b.onclick=()=>netSend({t:'lset',mode:b.dataset.m}));d.querySelectorAll('#lBots button').forEach(b=>b.onclick=()=>netSend({t:'lset',bots:b.dataset.b==='1'}));renderLobby();$('srvGo').onclick=()=>netConnect($('srvIn').value);$('srvIn').value=NET.url;syncMode();if(NET.url)setTimeout(()=>netConnect(NET.url),300)}
 
 /* ---------- loop ---------- */
 let last=performance.now(),time=0,orbit=0;
