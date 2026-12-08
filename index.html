@@ -1311,7 +1311,7 @@ function shootOnce(w){
   if(NET.match&&NET.shEnd&&!d.proj){const vb=[...acc.keys()][0];netEv({e:'sh',s:pl.nid,f:arr(mz),to:arr(NET.shEnd),k:w.k,v:vb&&vb.human?vb.nid:undefined})}
   if(hitAny){hitmark(head);pl.stats.hits++;if(head){pl.stats.heads++;track('heads')}}
   {const A=AIM[w.k],m=(ads?.65:1)*(pl.crouch?.75:1);vs.kick=1;vs.kickR=A.rv*8+.04;if(time-(pl.lastShot||-9)>.38)pl.sprayN=0;pl.lastShot=time;const n_=pl.sprayN++,seed=w.k.length*1.7;
-   const kp=A.rv*m*.3*(1+Math.min(n_,9)*.05);pl.pitch=Math.min(1.5,pl.pitch+kp);pl.yaw+=A.rh*m*.2*(Math.random()-.5);pl.rcv=(pl.rcv||0)+kp;vs.fire=0;vs.fireType=A.fire;vs.fsnd=0}
+   vs.kick=Math.min(1.4,(vs.kick||0)+.6);vs.fire=0;vs.fireType=A.fire;vs.fsnd=0}
   vmFlash.visible=true;vmFlash.rotation.z=Math.random()*6;vmFlash.scale.setScalar(d.pel>1||d.proj?1.6:w.k==='sniper'||w.k==='handcannon'?1.4:1);vmFlashL.position.copy(vmMuz?vmMuz.getWorldPosition(new V3()):vmRoot.position);vmFlashL.intensity=3;
   flashL.position.copy(mz);flashL.intensity=3;setTimeout(()=>{vmFlash.visible=false;flashL.intensity=0;vmFlashL.intensity=0},45);
   if(w.mag===0&&pl.ammo[AT[w.k]]>0)setTimeout(reload,220);
