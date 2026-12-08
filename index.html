@@ -298,7 +298,7 @@ const WEAP={
  sniper:{name:'Sniper',dmg:105,rate:1.25,mag:5,spread:.002,auto:false,reload:2.6,pel:1,fov:20,col:0xffb22e,res:15,rec:.05,snd:[1200,.7,.9],sight:.15}
 };
 for(const k in WEAP)WEAP[k].dmg=Math.round(WEAP[k].dmg*(WEAP[k].proj||k==='rocket'||k==='grenadel'?.8:.72)*10)/10;
-const DIFFS={easy:{n:99,acc:.32,react:.95,range:55,build:.25},normal:{n:99,acc:.48,react:.6,range:65,build:.5},hard:{n:99,acc:.66,react:.38,range:78,build:.75}};
+const DIFFS={easy:{n:99,acc:.4,react:.8,range:55,build:.25},normal:{n:99,acc:.6,react:.45,range:65,build:.5},hard:{n:99,acc:.78,react:.28,range:78,build:.75}};
 let DIFF=DIFFS.normal,diffKey='normal';
 for(const k in WEAP)WEAP[k].key=k;
 // sample, playback rate, volume for each weapon's shot, and its reload sample
@@ -1616,8 +1616,14 @@ function navAdjust(b,mx,mz){const d=bldAt(b.pos.x,b.pos.z,-.2);
   const fx=b.pos.x+mx*30,fz=b.pos.z+mz*30;if(Math.abs(fx-d.x)<d.W/2&&Math.abs(fz-d.z)<d.D/2)return null; // goal is inside: fine
   let best=null,bd=1e9;for(const p of doorPts(d)){const dd=Math.hypot(p.ix-b.pos.x,p.iz-b.pos.z)+Math.hypot(p.ox-fx,p.oz-fz)*.3;if(dd<bd){bd=dd;best=p}}if(!best)return null;
   const near=Math.hypot(best.ix-b.pos.x,best.iz-b.pos.z)<1.1||b.doorStage===best;b.doorStage=near?best:null;const tx=near?best.ox:best.ix,tz=near?best.oz:best.iz,dx=tx-b.pos.x,dz=tz-b.pos.z,l=Math.hypot(dx,dz)||1;return [dx/l,dz/l]}
-function breakOut(b,mx,mz){const o=new V3(b.pos.x,b.pos.y+1.2,b.pos.z),dir=new V3(mx,0,mz).normalize();const h=castRay(o,dir,2.4,solids);if(!h)return false;const r=brkAt(h);if(!r||r.name==='Tree'||r.name==='Rock')return false;
-  b.yaw=Math.atan2(-mx,-mz);hitBrk(r,r.hp+1,h.point,null,false,Math.hypot(b.pos.x-pl.pos.x,b.pos.z-pl.pos.z)>40);return true}
+/* stuck bots mine their way out with the pickaxe, swing by swing, like a player */
+function breakOut(b,mx,mz){if(b.mine)return true;const dir=new V3(mx,0,mz);if(!dir.lengthSq())return false;dir.normalize();
+  for(const hy of [1.2,.5,1.8]){const h=castRay(new V3(b.pos.x,b.pos.y+hy,b.pos.z),dir,2.6,solids);if(!h)continue;const r=brkAt(h);if(!r||r.hp<=0)continue;
+    b.mine={r,pt:h.point.clone(),mx:dir.x,mz:dir.z,t:.25,left:10};return true}return false}
+function botMine(b,dt){const M=b.mine;if(!M)return false;M.left-=dt;if(M.r.hp<=0||M.left<=0||(b.tgt&&b.vis&&b.hp<b.lastHpM)){b.mine=null;b.swing=0;return false}b.lastHpM=b.hp;
+  b.yaw=Math.atan2(-M.mx,-M.mz);M.t-=dt;b.swing=Math.max(0,(b.swing||0)-dt);
+  if(M.t<=0){M.t=.5;b.swing=.32;const far=Math.hypot(b.pos.x-pl.pos.x,b.pos.z-pl.pos.z)>45;hitBrk(M.r,40,M.pt,null,false,far);if(M.r.hp<=0){b.mine=null;b.stuckN=0}}
+  return true}
 function pickWp(b){
   pickWp0(b);for(let t=0;t<6&&b.wp&&!b.wpLoot&&bldAt(b.wp.x,b.wp.z,1);t++){const d=bldAt(b.wp.x,b.wp.z,1),dx=b.wp.x-d.x,dz=b.wp.z-d.z;if(Math.abs(dx)/d.W>Math.abs(dz)/d.D)b.wp.x=d.x+Math.sign(dx||1)*(d.W/2+3);else b.wp.z=d.z+Math.sign(dz||1)*(d.D/2+3)}}
 function pickWp0(b){
@@ -1636,7 +1642,7 @@ function updBot(b,dt){
   if(b.remote){updPuppet(b,dt);return}
   if(b.bus){if(BUS.t>=b.jumpT||BUS.t>BUS.len-1)botLeaveBus(b);else{busPos(BUS.t,b.g.position);return}}
   const g=b.g,dd=Math.hypot(g.position.x-cam.position.x,g.position.z-cam.position.z);
-  b.macc=(b.macc||0)+dt;b.lodF=(b.lodF||0)+1;const step=dd<45?1:dd<110?2:dd<220?4:10;if(b.lodF%step===0||!b.alive){b.mixer.update(b.macc);b.macc=0}
+  b.macc=(b.macc||0)+dt;b.lodF=(b.lodF||0)+1;const step=dd<45?1:dd<110?2:dd<220?4:10;if(b.lodF%step===0||!b.alive||b.swing>0){b.mixer.update(b.macc);b.macc=0;if(b.swing>0){b.uaR=b.uaR||g.getObjectByName('upperarmR');const u=b.swing/.32;if(b.uaR)b.uaR.rotateX(u>.6?-2.2*(1-u)/.4:-2.2*u/.6)}}
   if(b.lodF%15===0){const cs=dd<55;if(b.cs!==cs){b.cs=cs;g.traverse(o=>{if(o.isMesh)o.castShadow=cs})}g.visible=dd<480}
   if(b.hitF>0){b.hitF=Math.max(0,b.hitF-dt*6);b.shirt.emissive.setRGB(b.hitF*.8,b.hitF*.8,b.hitF*.8)}
   if(!b.alive){if(b.dieT>0){b.dieT-=dt;if(b.dieT<1.5)g.position.y-=dt*.8;if(b.dieT<=0)scene.remove(g)}return}
@@ -1660,7 +1666,7 @@ function updBot(b,dt){
     if(out||!b.tgt){mx_=dx/d;mz_=dz/d;spd=out?6.5:4.6}if(!face)face=[dx,dz]}
   {const ib=bldAt(b.pos.x,b.pos.z,.3);if(ib&&out){b.inStorm=(b.inStorm||0)+dt;if(b.inStorm>2.5){b.inStorm=0;const zx=zone.nx-b.pos.x,zz=zone.nz-b.pos.z,zl=Math.hypot(zx,zz)||1;
     if(!breakOut(b,zx/zl,zz/zl))for(const [ax,az] of [[1,0],[-1,0],[0,1],[0,-1]].sort((p,q)=>(q[0]*zx+q[1]*zz)-(p[0]*zx+p[1]*zz)))if(breakOut(b,ax,az))break}}else b.inStorm=0}
-  if(b.useT>0){mx_=0;mz_=0}
+  if(b.useT>0){mx_=0;mz_=0}if(botMine(b,dt)){mx_=0;mz_=0}
   {const rv=botRevive(b,dt);if(rv){mx_=rv[0];mz_=rv[1];spd=6;face=[rv[2].pos.x-b.pos.x,rv[2].pos.z-b.pos.z];if(!mx_&&!mz_){setAnim(b,'Crouch',.2)}}}if(b.down){spd=1.4;b.crouch=true}
   const l=Math.hypot(mx_,mz_);if(l>0){mx_/=l;mz_/=l;const na=navAdjust(b,mx_,mz_);if(na){mx_=na[0];mz_=na[1];if(!b.tgt||!b.vis)face=[mx_,mz_]}}
   const ox=g.position.x,oz=g.position.z;
@@ -1668,7 +1674,7 @@ function updBot(b,dt){
   for(const o of bots)if(o!==b&&o.alive&&!o.drop){const dx=b.pos.x-o.pos.x,dz=b.pos.z-o.pos.z,d=Math.hypot(dx,dz);if(d<.9&&d>0){b.pos.x+=dx/d*(.9-d)*.5;b.pos.z+=dz/d*(.9-d)*.5}}
   const real=Math.hypot(g.position.x-ox,g.position.z-oz)/Math.max(dt,1e-4);b.spd+=(real-b.spd)*Math.min(1,dt*10);
   b.stepA=(b.stepA||0)+real*dt;if(b.stepA>(b.spd>4?2.4:1.7)){b.stepA=0;if(Math.hypot(b.pos.x-pl.pos.x,b.pos.z-pl.pos.z)<42)stepSound(new V3(b.pos.x,b.pos.y+.1,b.pos.z),'f'+b.i,b.spd>4)}
-  b.stuckT+=dt;if(b.stuckT>1){if(Math.hypot(b.pos.x-b.lx,b.pos.z-b.lz)<1.2&&l>0){b.stuckN=(b.stuckN||0)+1;if(b.stuckN>=(out?1:2)&&bldAt(b.pos.x,b.pos.z,.5)&&breakOut(b,mx_,mz_))b.stuckN=0;else{b.wp=null;b.strafe*=-1;b.doorStage=null}}else b.stuckN=0;b.lx=b.pos.x;b.lz=b.pos.z;b.stuckT=0}
+  b.stuckT+=dt;if(b.stuckT>1){if(Math.hypot(b.pos.x-b.lx,b.pos.z-b.lz)<1.2&&l>0){b.stuckN=(b.stuckN||0)+1;if(b.stuckN>=(out?1:2)&&!b.vis&&breakOut(b,mx_||Math.sin(-b.yaw),mz_||-Math.cos(b.yaw)))b.stuckN=0;else{b.wp=null;b.strafe*=-1;b.doorStage=null}}else b.stuckN=0;b.lx=b.pos.x;b.lz=b.pos.z;b.stuckT=0}
   if(face){const ty=Math.atan2(-face[0],-face[1]);let dy=ty-b.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.yaw+=dy*Math.min(1,dt*8)}
   g.rotation.y=b.yaw;
   if(b.spd>.8){if(b.crouch&&b.acts.CrouchWalk){setAnim(b,'CrouchWalk');b.acts.CrouchWalk.timeScale=Math.max(.7,b.spd/2.6)}else{setAnim(b,'Run');b.acts.Run.timeScale=Math.max(.6,b.spd/5.5)}}else setAnim(b,b.crouch?'Crouch':'Idle');b.meshes[0].position.y=b.anim==='Crouch'||b.anim==='CrouchWalk'?.9:1.3;
@@ -1686,7 +1692,7 @@ function updBot(b,dt){
     const t=b.tgt,dx=t.pos.x-b.pos.x,dz=t.pos.z-b.pos.z,d=Math.hypot(dx,dz);const w=b.w;
     if(!(w.pel>1&&d>26)){
       b.cool=w.rate*(w.auto?1.5:1.25)+Math.random()*.15;b.lastShot=time;b.burstN=(b.burstN||0)+1;if(w.auto&&b.burstN>=3+((Math.random()*5)|0)){b.burstN=0;b.cool+=.3+Math.random()*.6}else if(!w.auto&&Math.random()<.25)b.cool+=.2+Math.random()*.5;b.spray++;b.mag--;if(b.mag<=0){b.reload=w.reload;const s=spatial(new V3(b.pos.x,b.pos.y+1.2,b.pos.z),28,4);if(s)sfx(WREL[w.key],{dest:s.dest,vol:.6})}b.rec=1;
-      const tv=t.isP?Math.hypot(t.vel.x,t.vel.z):(t.spd||3);const pvx=t.isP?t.vel.x:0,pvz=t.isP?t.vel.z:0,perp=Math.abs(pvx*dz-pvz*dx)/(d||1);let p=DIFF.acc*1.05*(1-d/(b.k==='sniper'||b.k==='hunting'||b.k==='dmr'?210:110))*(.5+.5*Math.min(1,(b.trk||0)/1.1))/(1+perp*.09)/(1+(w.auto?b.spray*.05:0))*(b.flinch>0?.6:1)*(tv>5?.85:1)*(w.pel>1?1.3:1)*(t.isP&&ads?.9:1)*(t.isP&&pl.crouch?.85:1)*(t.crouch?.85:1);p=Math.max(.04,Math.min(.8,p));
+      const tv=t.isP?Math.hypot(t.vel.x,t.vel.z):(t.spd||3);const pvx=t.isP?t.vel.x:0,pvz=t.isP?t.vel.z:0,perp=Math.abs(pvx*dz-pvz*dx)/(d||1);let p=DIFF.acc*1.05*(1-d/(b.k==='sniper'||b.k==='hunting'||b.k==='dmr'?240:150))*(.6+.4*Math.min(1,(b.trk||0)/.6))/(1+perp*.05)/(1+(w.auto?b.spray*.03:0))*(b.flinch>0?.6:1)*(tv>5?.85:1)*(w.pel>1?1.3:1)*(t.isP&&ads?.9:1)*(t.isP&&pl.crouch?.85:1)*(t.crouch?.85:1);p=Math.max(.06,Math.min(.88,p));
       const camD=Math.hypot(b.pos.x-cam.position.x,b.pos.z-cam.position.z),nearCam=camD<90;let from;if(nearCam&&b.muz){g.updateMatrixWorld(true);from=b.muz.getWorldPosition(new V3())}else from=new V3(b.pos.x+Math.sin(b.yaw)*.6,b.pos.y+1.35,b.pos.z+Math.cos(b.yaw)*.6);
       if(w.proj){if(d>7){const aim=new V3(t.pos.x,t.pos.y+.5,t.pos.z).add(new V3(gauss(),gauss()*.3,gauss()).multiplyScalar((1-DIFF.acc)*d*.06));if(w.proj==='nade'){const hx=t.pos.x-from.x,hz=t.pos.z-from.z,hd=Math.hypot(hx,hz)||1,th=.5*Math.asin(Math.min(1,20*hd/900))+.04;spawnNade(from,new V3(hx/hd*Math.cos(th),Math.sin(th),hz/hd*Math.cos(th)),b)}else spawnRocket(from,aim.sub(from).normalize(),b);emit('add',from,1,{col:HDR(3,2.2,1.2),tex:flashTex,life:.08,size:1.4,size1:.5})}}else{
       const hit=Math.random()<p;
