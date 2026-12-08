@@ -28,8 +28,31 @@ button{font:inherit;cursor:pointer;color:inherit}
 <canvas id="c"></canvas>
 
 <style>
-#menu{position:fixed;inset:0;overflow:auto;padding:clamp(16px,3vw,40px) clamp(16px,4vw,56px);
- background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 90px,rgba(255,255,255,0) 90px 180px),radial-gradient(120% 90% at 70% 10%,#4aa3ff 0%,#2a6ff0 45%,#1747c4 100%)}
+#menu{position:fixed;inset:0;overflow:hidden;display:flex;flex-direction:column;
+ background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 90px,rgba(255,255,255,0) 90px 180px),radial-gradient(120% 90% at 50% 20%,#4aa3ff 0%,#2a6ff0 45%,#1747c4 100%)}
+.topbar{display:flex;align-items:center;gap:clamp(12px,3vw,40px);padding:10px clamp(14px,3vw,36px);background:linear-gradient(180deg,rgba(6,22,90,.75),rgba(6,22,90,.35));border-bottom:2px solid rgba(255,255,255,.12);flex:0 0 auto}
+.logo{font-size:clamp(26px,3vw,38px);font-weight:900;letter-spacing:1px;text-transform:uppercase;text-shadow:0 3px 0 var(--navy)}
+.tabs{display:flex;gap:4px}
+.tab{border:0;background:transparent;color:var(--dim);font:inherit;font-size:clamp(18px,2vw,24px);font-weight:900;font-style:italic;text-transform:uppercase;padding:8px 14px;cursor:pointer;border-bottom:4px solid transparent}
+.tab[aria-selected=true]{color:#fff;border-bottom-color:var(--yel)}.tab:hover{color:#fff}
+.topbar .rec{margin:0 0 0 auto;color:var(--dim);font-size:15px;font-style:italic;font-weight:700;text-align:right}
+.tpane{position:relative;flex:1 1 auto;min-height:0;overflow:auto;padding:clamp(14px,2.4vw,30px) clamp(14px,3vw,36px)}
+#tab-play{overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:clamp(14px,2vw,28px)}
+.stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.spot{position:absolute;left:50%;bottom:8%;width:min(46vh,420px);height:min(10vh,90px);transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.4),rgba(255,255,255,0));pointer-events:none}
+.hero{position:relative;width:min(62vh,560px);max-width:100%;aspect-ratio:1/.92;object-fit:contain;filter:drop-shadow(0 18px 24px rgba(5,20,80,.45))}
+.stage h2{margin:4px 0 6px;font-size:clamp(28px,3.4vw,44px);line-height:1;text-shadow:0 3px 0 var(--navy);text-transform:uppercase}
+.tiles.mini{display:grid;grid-template-columns:90px 90px;gap:8px}
+.tiles.mini>*{height:60px;aspect-ratio:auto}
+.btn.slim{width:auto;min-height:38px;font-size:17px;padding:0 18px;margin-top:10px}
+.rcol{display:flex;flex-direction:column;gap:12px;overflow:auto;padding-bottom:150px;min-height:0}
+#menu #mpbox{position:static;width:auto;max-height:none;overflow:visible;margin:0}
+.playdock{position:absolute;right:clamp(14px,3vw,36px);bottom:clamp(14px,2.4vw,28px);width:330px;z-index:4}
+.modeline{font-size:17px;font-weight:800;font-style:italic;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 var(--navy);margin-bottom:4px;text-align:right}
+.btn.big{min-height:76px;font-size:38px;margin-top:0;box-shadow:0 6px 0 #c9b800,0 12px 30px rgba(5,20,80,.45)}
+.phead{margin:0 0 16px}.phead h1{margin:0;font-size:clamp(34px,4.6vw,56px);line-height:1;text-shadow:0 3px 0 var(--navy)}.phead p{margin:2px 0 0;font-size:18px;color:var(--dim);font-style:italic;font-weight:700;text-transform:uppercase}
+#tab-settings .set{max-width:520px}
+@media(max-width:900px){#tab-play{grid-template-columns:1fr;overflow:auto}.rcol{padding-bottom:110px}.playdock{position:fixed;left:14px;right:14px;width:auto}.hero{width:min(46vh,420px)}}
 .mhead{position:relative;margin:0 0 14px;padding-left:min(330px,32vw)}
 .ghost{position:absolute;left:min(330px,32vw);top:-.18em;font-size:clamp(56px,9vw,120px);line-height:1;color:rgba(255,255,255,.14);-webkit-text-stroke:2px rgba(255,255,255,.22);pointer-events:none;transform:skewX(-8deg);white-space:nowrap}
 .mhead h1{position:relative;margin:0;font-size:clamp(34px,4.6vw,56px);line-height:1;text-shadow:0 3px 0 var(--navy)}
@@ -71,26 +94,29 @@ button{font:inherit;cursor:pointer;color:inherit}
 @media(max-width:860px){.mgrid{grid-template-columns:1fr}.mhead{padding-left:0}.ghost{left:0}.side{max-width:420px}}
 </style>
 <div id="menu">
-  <div class="mhead"><div class="ghost it">Dropzone</div><h1 class="it">Locker</h1><p>Pick an outfit, then drop in</p></div>
-  <div class="mgrid">
-    <div class="side">
-      <h2 class="it" id="pname">Sunset Scout</h2>
-      <div class="pcard"><img class="big" id="pimg" alt="Selected outfit"><div class="tiles"><div id="pgl"></div><div id="psw"></div></div></div>
-      <button class="btn go" id="play" disabled><span>Loading 0%</span></button>
-      <div class="set">
-        <div class="row"><span class="ol">Bots</span><div class="seg" role="group" aria-label="Difficulty" id="dseg"><button data-d="easy" aria-pressed="false">Easy</button><button data-d="normal" aria-pressed="true">Normal</button><button data-d="hard" aria-pressed="false">Hard</button></div></div>
-        <div class="row"><span class="ol">Camera</span><div class="seg" role="group" aria-label="Camera" id="cseg"><button data-c="first" aria-pressed="true">First</button><button data-c="third" aria-pressed="false">Third</button></div></div>
-        <div class="row"><span class="ol">Graphics</span><div class="seg" role="group" aria-label="Graphics quality" id="qseg"><button data-q="high" aria-pressed="true">High</button><button data-q="low" aria-pressed="false">Low</button></div></div>
-        <div class="row"><span class="ol">Sound icons</span><div class="seg" role="group" aria-label="Sound visuals" id="sseg"><button data-s="on" aria-pressed="true">On</button><button data-s="off" aria-pressed="false">Off</button></div></div>
-        <div class="row"><label class="ol" for="vol">Volume</label><input type="range" id="vol" min="0" max="100" value="80"></div>
-      </div>
+  <nav class="topbar"><div class="logo it">Dropzone</div>
+    <div class="tabs" role="tablist"><button class="tab" data-tab="play" aria-selected="true">Play</button><button class="tab" data-tab="locker" aria-selected="false">Locker</button><button class="tab" data-tab="settings" aria-selected="false">Settings</button></div>
+    <div class="rec" id="rec">No matches played yet.</div></nav>
+  <section class="tpane" id="tab-play">
+    <div class="stage"><div class="spot"></div><img class="hero" id="pimg" alt="Selected outfit"><h2 class="it" id="pname">Sunset Scout</h2>
+      <div class="tiles mini"><div id="pgl" title="Glider"></div><div id="psw" title="Outfit colors"></div></div>
+      <button class="btn sec slim" data-goto="locker"><span>Change outfit</span></button></div>
+    <aside class="rcol" id="playCol"></aside>
+    <div class="playdock"><div class="modeline" id="modeline">Solo · offline</div><button class="btn go big" id="play" disabled><span>Loading 0%</span></button></div>
+  </section>
+  <section class="tpane" id="tab-locker" hidden><div class="phead"><h1 class="it">Locker</h1><p>Pick an outfit — it's what other players see</p></div><div class="lk" id="locker"></div></section>
+  <section class="tpane" id="tab-settings" hidden><div class="phead"><h1 class="it">Settings</h1></div>
+    <div class="set">
+      <div class="row"><span class="ol">Bots (offline)</span><div class="seg" role="group" aria-label="Difficulty" id="dseg"><button data-d="easy" aria-pressed="false">Easy</button><button data-d="normal" aria-pressed="true">Normal</button><button data-d="hard" aria-pressed="false">Hard</button></div></div>
+      <div class="row"><span class="ol">Camera</span><div class="seg" role="group" aria-label="Camera" id="cseg"><button data-c="first" aria-pressed="true">First</button><button data-c="third" aria-pressed="false">Third</button></div></div>
+      <div class="row"><span class="ol">Graphics</span><div class="seg" role="group" aria-label="Graphics quality" id="qseg"><button data-q="high" aria-pressed="true">High</button><button data-q="low" aria-pressed="false">Low</button></div></div>
+      <div class="row"><span class="ol">Sound icons</span><div class="seg" role="group" aria-label="Sound visuals" id="sseg"><button data-s="on" aria-pressed="true">On</button><button data-s="off" aria-pressed="false">Off</button></div></div>
+      <div class="row"><label class="ol" for="vol">Volume</label><input type="range" id="vol" min="0" max="100" value="80"></div>
       <button class="btn sec" id="ctlbtn"><span>Controls</span></button>
-      <div class="rec" id="rec">No matches played yet.</div>
-      <div class="credit">Sounds: CC0 gun recordings by freesound.org contributors (collected in GunLib by Deases) and CC0 packs by Kenney (kenney.nl).</div>
-    </div>
-    <div class="lk" id="locker"></div>
-  </div>
+      <div class="credit">Sounds: CC0 gun recordings by freesound.org contributors (collected in GunLib by Deases) and CC0 packs by Kenney (kenney.nl). Music: original tracks.</div>
+    </div></section>
 </div>
+
 
 <style>
 .ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;text-align:center;background:radial-gradient(90% 80% at 50% 30%,rgba(60,140,255,.88),rgba(18,60,190,.94))}
@@ -1813,7 +1839,7 @@ function netConnect(url){url=(url||'').trim();if(!url){netStatus('off');return}i
   ws.onerror=()=>netStatus('error');
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}netMsg(m)}}
 function netStatus(s){NET.status=s;const el=$('netSt');if(!el)return;el.textContent=s==='on'?'Online · '+NET.url.replace(/^wss?:\/\//,''):s==='connecting'?'Connecting…':s==='error'?`Can't reach ${NET.url.replace(/^wss?:\/\//,'')} — retrying… (offline bots still work)`:'Offline · bots only';el.className=s==='on'?'on':s==='error'?'bad':'';$('partyBox').hidden=s!=='on';$('lobbyBox').hidden=s!=='on';updPlayBtn()}
-function updPlayBtn(){if(!ready)return;const p=NET.party;let t='Drop in';
+function updPlayBtn(){const ml=$('modeline');if(ml)ml.textContent=(NET.lobby?'Private lobby '+NET.lobby.code:NET.mode==='duo'?'Duos':'Solo')+' · '+(NET.status==='on'?'online':NET.status==='error'?'server unreachable':'offline vs bots');if(!ready)return;const p=NET.party;let t='Drop in';
   if(NET.status==='on'){if(NET.queued)t=NET.q?`Searching… ${NET.q.players} player${NET.q.players>1?'s':''} · ${NET.q.startIn}s`:'Searching…';else if(p&&p.leader!==NET.id)t='Waiting for leader';else t=NET.mode==='duo'?'Play duos':'Play solo'}
   else if(NET.mode==='duo')t='Drop in · duo with a bot';setPlay(t)}
 function renderParty(){const box=$('pInfo');if(!box)return;const p=NET.party;$('pLeave').hidden=!p;$('pCreate').hidden=!!p&&p.members.length>1;
@@ -1822,7 +1848,7 @@ function renderParty(){const box=$('pInfo');if(!box)return;const p=NET.party;$('
   for(const m of p.members){const d=document.createElement('div');d.className='mem';d.textContent=(m.id===p.leader?'★ ':'')+m.name+(m.id===NET.id?' (you)':'');box.append(d)}
   if(p.members.length<2){const d=document.createElement('div');d.className='hint';d.textContent='Share this code with a friend so they can join your duo.';box.append(d)}
   if(p.members.length>1&&NET.mode!=='duo'){NET.mode='duo';syncMode()}updPlayBtn()}
-function renderLobby(){const box=$('lInfo');if(!box)return;const l=NET.lobby,own=l&&l.owner===NET.id;$('lCreate').hidden=!!l;$('lJoinRow').hidden=!!l;$('lLeave').hidden=!l;$('lCtl').hidden=!own;$('lStart').hidden=!own;
+function renderLobby(){try{updPlayBtn()}catch(e){}const box=$('lInfo');if(!box)return;const l=NET.lobby,own=l&&l.owner===NET.id;$('lCreate').hidden=!!l;$('lJoinRow').hidden=!!l;$('lLeave').hidden=!l;$('lCtl').hidden=!own;$('lStart').hidden=!own;
   box.textContent='';if(!l){box.textContent='Make a private match just for your friends (1v1s, customs).';return}
   const c=document.createElement('div');c.className='code';c.textContent=l.code;c.title='Click to copy';c.onclick=()=>{try{navigator.clipboard.writeText(l.code);toast('Lobby code copied',0x7fd0ff)}catch(e){}};box.append(c);
   for(const m of l.members){const d=document.createElement('div');d.className='mem';d.textContent=(m.id===l.owner?'★ ':'')+m.name+(m.id===NET.id?' (you)':'');box.append(d)}
@@ -1892,7 +1918,7 @@ function leaveOnline(){if(NET.match){netSend({t:'leave'});NET.match=null;NET.hos
 <div id="lCtl" hidden><div class="seg" id="lMode"><button data-m="solo">1v1 / FFA</button><button data-m="duo">Duos</button></div><div class="seg" id="lBots"><button data-b="0">No bots</button><button data-b="1">Bots</button></div></div>
 <button class="btn2 wide" id="lStart" hidden style="background:#ffe24a;color:#0b1b55">Start match</button><button class="btn2 wide" id="lLeave" hidden>Leave lobby</button></div>
 <details id="srvBox"><summary>Online server</summary><div class="row"><input id="srvIn" placeholder="wss://your-server.onrender.com"><button class="btn2" id="srvGo">Connect</button></div></details>`;
- $('menu').append(d);d.addEventListener('keydown',e=>e.stopPropagation());
+ ($('playCol')||$('menu')).append(d);d.addEventListener('keydown',e=>e.stopPropagation());
  d.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{if(NET.party&&NET.party.members.length>1&&b.dataset.m==='solo'){toast('Leave the party to play solo',0xffd84a);return}NET.mode=b.dataset.m;syncMode();if(NET.party&&NET.party.leader===NET.id)netSend({t:'mode',mode:NET.mode})});
  $('pCreate').onclick=()=>{NET.mode='duo';syncMode();netSend({t:'pcreate'})};$('pJoin').onclick=()=>{const c=$('pCode').value.trim().toUpperCase();if(c.length===6)netSend({t:'pjoin',code:c});else toast('Codes are 6 characters',0xffd84a)};
  $('pLeave').onclick=()=>netSend({t:'pleave'});
@@ -1900,6 +1926,10 @@ function leaveOnline(){if(NET.match){netSend({t:'leave'});NET.match=null;NET.hos
  $('lLeave').onclick=()=>{netSend({t:'lleave'});NET.lobby=null;renderLobby()};$('lStart').onclick=()=>netSend({t:'lstart'});
  d.querySelectorAll('#lMode button').forEach(b=>b.onclick=()=>netSend({t:'lset',mode:b.dataset.m}));d.querySelectorAll('#lBots button').forEach(b=>b.onclick=()=>netSend({t:'lset',bots:b.dataset.b==='1'}));renderLobby();$('srvGo').onclick=()=>netConnect($('srvIn').value);$('srvIn').value=NET.url;syncMode();if(NET.url)setTimeout(()=>netConnect(NET.url),300)}
 
+/* lobby tabs */
+function showTab(t){document.querySelectorAll('#menu .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));for(const id of ['play','locker','settings']){const el=$('tab-'+id);if(el)el.hidden=id!==t}}
+document.querySelectorAll('#menu .tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));document.querySelectorAll('#menu [data-goto]').forEach(b=>b.onclick=()=>showTab(b.dataset.goto));
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('#locker .card');if(c)setTimeout(()=>showTab('play'),180)});
 /* ---------- loop ---------- */
 let last=performance.now(),time=0,orbit=0;
 cam.position.set(0,60,180);
