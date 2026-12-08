@@ -1460,8 +1460,8 @@ function updPlayer(dt){
   let wx=0,wz=0;if(K.KeyW){wx+=fx_;wz+=fz}if(K.KeyS){wx-=fx_;wz-=fz}if(K.KeyD){wx+=rx;wz+=rz}if(K.KeyA){wx-=rx;wz-=rz}
   const l=Math.hypot(wx,wz);if(l){wx/=l;wz/=l}
   const prevY=P.pos.y,wasAir=!P.onG,vy0=P.vel.y;
-  const cKey=!!K.KeyC,cPress=cKey&&!P.cHeld;P.cHeld=cKey;P.slideCd-=dt;
-  if(cPress&&P.onG&&!P.drop&&P.slideCd<=0&&P.slide<=0&&Math.hypot(P.vel.x,P.vel.z)>8.5&&(P.pick||(P.stam??100)>=15)){if(!P.pick)P.stam-=15;const v=Math.hypot(P.vel.x,P.vel.z);P.slide=.9;P.slideCd=1.1;P.vel.x*=14.5/v;P.vel.z*=14.5/v;nz(1000,.95,.2,{f2:220,atk:.02});sfx('cloth',{vol:.9});vs.land=.4}
+  const cKey=!!K.KeyC,cPress=cKey&&!P.cHeld;P.cHeld=cKey;P.slideCd-=dt;if(Math.hypot(P.vel.x,P.vel.z)>8.5&&P.onG)P.fastT=time;
+  if(cPress&&P.onG&&!P.drop&&P.slideCd<=0&&P.slide<=0&&(Math.hypot(P.vel.x,P.vel.z)>8.5||time-(P.fastT||-9)<.35)&&Math.hypot(P.vel.x,P.vel.z)>2&&(P.pick||(P.stam??100)>=15)){if(!P.pick)P.stam-=15;const v=Math.hypot(P.vel.x,P.vel.z);P.slide=.9;P.slideCd=1.1;P.vel.x*=14.5/v;P.vel.z*=14.5/v;nz(1000,.95,.2,{f2:220,atk:.02});sfx('cloth',{vol:.9});vs.land=.4}
   else if(cPress&&!P.drop){P.cTog=!P.cTog;sfx('cloth',{vol:.4})}
   if(P.slide>0||P.drop||(P.cTog&&(K.ShiftLeft||K.ShiftRight)&&K.KeyW))P.cTog=false;
   if(P.slide>0)P.slide-=dt;
@@ -2271,6 +2271,28 @@ function matchXpAward(win,place,total){const S=pl.stats,parts=[[Math.round(gameT
  const sec=document.createElement('section');sec.className='tpane';sec.id='tab-leaderboard';sec.hidden=true;sec.innerHTML='<div class="phead"><h1 class="it">Leaderboard</h1><p id="lbsub">Connect to a server to see the global leaderboard</p></div><table id="lbt"></table>';$('menu').append(sec);
  const ox=document.createElement('div');ox.id='oxp';const s1=$('ostats2');s1.parentNode.insertBefore(ox,s1.nextSibling);
  renderXp();renderCh()}
+
+/* ---------- custom key bindings: pressed keys are translated to the default codes the game listens for ---------- */
+const KACT=[['fwd','KeyW','Move forward'],['back','KeyS','Move back'],['left','KeyA','Move left'],['right','KeyD','Move right'],['jump','Space','Jump / glide'],['sprint','ShiftLeft','Sprint'],['crouch','KeyC','Crouch / slide'],
+ ['reload','KeyR','Reload'],['use','KeyE','Pick up / open'],['pick','KeyF','Pickaxe'],['pad','KeyG','Throw jump pad'],['build','KeyB','Build mode'],['inv','Tab','Inventory'],['map','KeyM','Full map'],['drop','KeyX','Drop item (inventory)'],
+ ['cam','KeyT','First / third person'],['snd','KeyV','Sound icons'],['music','KeyN','Music on/off'],['s1','Digit1','Slot 1 / wall'],['s2','Digit2','Slot 2 / floor'],['s3','Digit3','Slot 3 / ramp'],['s4','Digit4','Slot 4'],['s5','Digit5','Slot 5']];
+let KB={};try{KB=JSON.parse(localStorage.getItem('dz-keys')||'{}')}catch(e){}
+let KMAP=null,KSWALLOW=null,kbListen=null;
+function kbBuild(){KMAP={};KSWALLOW={};for(const [id,def] of KACT){const k=KB[id]||def;KMAP[k]=def;if(k!==def)KSWALLOW[def]=1}for(const k in KMAP)delete KSWALLOW[k];if(KMAP.ShiftLeft==='ShiftLeft'||!KB.sprint)KMAP.ShiftRight=KMAP.ShiftRight||'ShiftRight'}
+kbBuild();
+const kName=c=>!c?'—':c.startsWith('Key')?c.slice(3):c.startsWith('Digit')?c.slice(5):c.startsWith('Numpad')?'Num '+c.slice(6):({Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',CapsLock:'Caps',Backquote:'`',Tab:'Tab'}[c]||c.replace('Arrow','Arrow '));
+for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(e._kb)return;const tg=e.target;if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'))return;
+  if(kbListen&&type==='keydown'){e.preventDefault();e.stopImmediatePropagation();kbListen(e.code);return}
+  const to=KMAP[e.code];if(to===undefined){if(KSWALLOW[e.code]){e.stopImmediatePropagation();e.preventDefault()}return}
+  if(to===e.code)return;e.stopImmediatePropagation();e.preventDefault();const n=new KeyboardEvent(type,{code:to,key:to,repeat:e.repeat,bubbles:true,cancelable:true});n._kb=1;(document.activeElement||document.body).dispatchEvent(n)},true);
+function kbRender(){const box=$('kbrows');if(!box)return;box.innerHTML='';for(const [id,def,label] of KACT){const r=document.createElement('div');r.className='kbr';const b=document.createElement('button');b.className='kbk';b.textContent=kName(KB[id]||def);if(KB[id]&&KB[id]!==def)b.classList.add('mod');
+    b.onclick=()=>{document.querySelectorAll('.kbk').forEach(x=>x.classList.remove('wait'));b.classList.add('wait');b.textContent='Press a key…';
+      kbListen=code=>{kbListen=null;if(code!=='Escape'){for(const [o,od] of KACT)if(o!==id&&(KB[o]||od)===code)KB[o]=KB[id]||def;KB[id]=code;for(const [o,od] of KACT)if(KB[o]===od)delete KB[o];try{localStorage.setItem('dz-keys',JSON.stringify(KB))}catch(e){}kbBuild()}kbRender()}};
+    const l=document.createElement('span');l.textContent=label;r.append(l,b);box.append(r)}}
+{const st=document.createElement('style');st.textContent=`#kbrows{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;max-height:52vh;overflow:auto;margin:10px 0 14px;text-align:left}.kbr{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:16px}.kbk{min-width:86px;padding:5px 10px;border:2px solid rgba(255,255,255,.5);border-radius:4px;background:#0b2a7a;color:#fff;font:800 15px 'Barlow Condensed',sans-serif;cursor:pointer}.kbk.mod{border-color:#ffd84a;color:#ffd84a}.kbk.wait{background:#ffd84a;color:#0b2a7a}@media(max-width:640px){#kbrows{grid-template-columns:1fr}}`;document.head.append(st);
+ const dl=document.querySelector('#ctl .keys');if(dl){const w=document.createElement('div');w.innerHTML='<p style="margin:4px 0 0">Click a key to change it. Mouse: left shoot · right aim.</p><div id="kbrows"></div><button class="btn sec" id="kbreset" style="margin-bottom:10px"><span>Reset to defaults</span></button>';dl.replaceWith(w);
+  $('kbreset').onclick=()=>{KB={};try{localStorage.setItem('dz-keys','{}')}catch(e){}kbBuild();kbRender()};kbRender()}
+ const cb=$('ctlclose');if(cb)cb.addEventListener('click',()=>{kbListen=null},true)}
 let ACCT='';try{ACCT=localStorage.getItem('dz-acct')||'';if(!ACCT){ACCT=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('dz-acct',ACCT)}}catch(e){ACCT='a'+Math.random().toString(36).slice(2)}
 /* cloud save: every dz-* setting + progression is mirrored to the server account */
 const CLOUD_SKIP={'dz-acct':1,'dz-srv':1,'dz-ts':1};let cloudT=0,cloudState='local';
