@@ -468,7 +468,7 @@ float roadAt(vec2 p){return texture2D(uRoad,(p+${TE}.)/${2*TE}.).r;}`;
 const TU={uHT:{value:heightTex},uRoad:{value:roadTex}};
 
 // water: depth colour and shore foam come from the terrain height under it
-const water=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400,200,200).rotateX(-Math.PI/2),new THREE.ShaderMaterial({fog:false,
+const water=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400,120,120).rotateX(-Math.PI/2),new THREE.ShaderMaterial({fog:false,
  uniforms:Object.assign({uT:timeU,uSun:{value:SUN}},TU),
  vertexShader:`uniform float uT;varying vec3 vP;varying vec3 vN;varying float vD;${TGLSL}
  float wv(vec2 p){return sin(p.x*.07+uT*1.1)*.4+sin(p.y*.1+uT*.9)*.3+sin((p.x+p.y)*.17+uT*1.7)*.14+sin((p.x-p.y)*.23+uT*2.1)*.08;}
@@ -501,7 +501,16 @@ groundMat.onBeforeCompile=s=>{Object.assign(s.uniforms,TU);
  float sand=smoothstep(1.6,.6,y+(n-.5)*1.5);diffuseColor.rgb=mix(g,${gv(0xead09a)}*(.94+n2*.12),sand);`)};
 const groundGeo=new THREE.PlaneGeometry(2*TE,2*TE,TN,TN).rotateX(-Math.PI/2);
 {const p=groundGeo.attributes.position;for(let k=0;k<p.count;k++){const i=k%TW,j=Math.floor(k/TW);p.setY(k,TH[j*TW+i])}groundGeo.computeVertexNormals()}
-const ground=new THREE.Mesh(groundGeo,groundMat);ground.receiveShadow=true;scene.add(ground);
+const TCH=[];{const C=8,cs=TN/C,P=groundGeo.attributes.position;
+  for(let cj=0;cj<C;cj++)for(let ci=0;ci<C;ci++){const lods=[];
+    for(const st of [1,2,4]){const idx=[];for(let j=cj*cs;j<(cj+1)*cs;j+=st)for(let i=ci*cs;i<(ci+1)*cs;i+=st){const a=j*TW+i,b=a+st,c=a+st*TW,d=c+st;idx.push(a,c,b,b,c,d)}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',P);g.setAttribute('normal',groundGeo.attributes.normal);if(groundGeo.attributes.uv)g.setAttribute('uv',groundGeo.attributes.uv);g.setIndex(idx);
+      let lo=1e9,hi=-1e9;for(let j=cj*cs;j<=(cj+1)*cs;j++)for(let i=ci*cs;i<=(ci+1)*cs;i++){const y=TH[j*TW+i];if(y<lo)lo=y;if(y>hi)hi=y}
+      const cx=-TE+(ci+.5)*cs*2*TE/TN,cz=-TE+(cj+.5)*cs*2*TE/TN,hw=cs*TE/TN;g.boundingSphere=new THREE.Sphere(new V3(cx,(lo+hi)/2,cz),Math.hypot(hw,hw,(hi-lo)/2));
+      const m=new THREE.Mesh(g,groundMat);m.receiveShadow=true;m.visible=false;scene.add(m);lods.push(m)}
+    TCH.push({x:lods[0].geometry.boundingSphere.center.x,z:lods[0].geometry.boundingSphere.center.z,lods,cur:-1})}}
+function terrLod(){const p=cam.position;for(const c of TCH){const d=Math.hypot(c.x-p.x,c.z-p.z),l=d<200?0:d<420?1:2;if(l!==c.cur){if(c.cur>=0)c.lods[c.cur].visible=false;c.lods[l].visible=true;c.cur=l}}}
+const ground=TCH[0].lods[0];
 
 // ray against the terrain (sphere-tracing on the heightfield)
 function terrainRay(o,dir,far){let t=0,prev=0;
@@ -1366,7 +1375,7 @@ function kill(t,src,wn,fromNet){
   else if(src===t){add(...nm(t));add(' eliminated themselves','w')}
   else{add(...nm(src));add(' eliminated ','w');add(...nm(t));add(` with a ${String(wn).toLowerCase()}`,'w')}
   const fd=$('feed');fd.appendChild(f);while(fd.children.length>6)fd.firstChild.remove();
-  if(t.isP){cancelUse();killer=src==='storm'?'the storm':src===pl?'your own rocket':src.name;mouseDown=false;if(mate()){pl.spec=true;banner('Spectating your teammate')}else endT=1.6;return}
+  if(t.isP){cancelUse();killer=src==='storm'?'the storm':src===pl?'your own rocket':src.name;mouseDown=false;if(src&&src!==pl&&src.pos){pl.kc={src,t:0,from:pl.pos.clone().add(new V3(0,1.6,0)),wn};const k=$('kcam');k.querySelector('b').textContent=src.name;k.querySelector('i').textContent=String(wn||'').toUpperCase();k.hidden=false;if(!mate())endT=5.2}else if(mate()){pl.spec=true;banner('Spectating your teammate')}else endT=1.6;return}
   t.dieT=7;setAnim(t,'Die',.1);t.glider.visible=false;botMeshes=botMeshes.filter(m=>m.userData.bot!==t);
   emit('add',new V3(t.pos.x,t.pos.y+1.2,t.pos.z),14,{col:HDR(2.4,2.1,1.6),speed:3,life:.5,size:.18,size1:.02,grav:3});
   if(!t.remote){NETB=1;if(t.k!=='pistol'||t.r>=2)makeLoot('weapon',t.pos.x+.8,t.pos.z,t.k,t.pos.y,t.r);
@@ -1374,6 +1383,19 @@ function kill(t,src,wn,fromNet){
   if(src===pl){pl.kills++;track('kills');hitmark(true);elimPop(t.name);sfx('ui_kill',{vol:.5,vary:0})||tone(1600,.12,.08,'triangle')}
   checkWin()
 }
+
+/* killcam: fly from your body to whoever eliminated you, then orbit them */
+{const e=document.createElement('div');e.id='kcam';e.hidden=true;e.innerHTML='<div class="kt">ELIMINATED BY</div><b></b><div class="kw"><i></i> · <span></span></div><div class="ks">SPACE to skip</div>';$('hud').append(e);
+ const st=document.createElement('style');st.textContent=`#kcam{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);text-align:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;text-transform:uppercase;color:#fff;z-index:6;pointer-events:none;animation:kcin .35s ease-out}#kcam .kt{font-weight:800;font-size:18px;color:#ff6b5e;letter-spacing:2px}#kcam b{display:block;font-weight:900;font-size:46px;line-height:1;text-shadow:0 3px 0 rgba(0,0,0,.45)}#kcam .kw{font-weight:800;font-size:18px;color:#cfe3ff;margin-top:4px}#kcam .ks{font-size:13px;opacity:.6;margin-top:8px;font-style:normal}body.kc-on #hud>*:not(#kcam):not(#feed){visibility:hidden!important}@keyframes kcin{from{opacity:0;transform:translate(-50%,20px)}}body.kc-on::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 180px rgba(120,0,0,.55);background:linear-gradient(rgba(0,0,0,.5),transparent 9%,transparent 91%,rgba(0,0,0,.5))}`;document.head.append(st)}
+function killcamEnd(){if(!pl.kc)return;pl.kc=null;$('kcam').hidden=true;document.body.classList.remove('kc-on');if(state==='play'&&mate()){pl.spec=true;banner('Spectating your teammate')}else if(state==='play'&&endT>.6)endT=.6}
+addEventListener('keydown',e=>{if(e.code==='Space'&&pl.kc&&pl.kc.t>.6)killcamEnd()});
+function killcam(dt){const K=pl.kc,s=K.src;K.t+=dt;document.body.classList.add('kc-on');vmRoot.visible=false;
+  const piv=new V3(s.pos.x,s.pos.y+1.5,s.pos.z),ang=(s.yaw||0)+Math.PI*.8+K.t*.35,orb=new V3(piv.x+Math.sin(ang)*4.6,piv.y+1.4,piv.z+Math.cos(ang)*4.6);
+  const h=castRay(piv,orb.clone().sub(piv).normalize(),4.6,solids);if(h)orb.copy(piv).addScaledVector(orb.clone().sub(piv).normalize(),Math.max(.6,h.distance-.3));
+  const u=Math.min(1,K.t/1.1),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;cam.position.lerpVectors(K.from,orb,e);
+  const look=K.from.clone().lerp(piv,Math.min(1,e*1.4));cam.lookAt(look);
+  $('kcam').querySelector('span').textContent=s.alive===false?'ELIMINATED':Math.max(0,Math.ceil(s.hp))+' HP'+(s.armor>0?' · '+Math.ceil(s.armor)+' SH':'');
+  if(K.t>4.6)killcamEnd()}
 
 /* ---------- updates ---------- */
 {const e=document.createElement('div');e.id='specl';e.hidden=true;e.style.cssText="position:fixed;left:50%;top:84px;transform:translateX(-50%);padding:6px 16px;background:rgba(8,26,92,.8);border:2px solid rgba(255,255,255,.25);border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-weight:900;font-style:italic;font-size:22px;text-transform:uppercase;color:#7fd0ff;z-index:5;pointer-events:none";$('hud').append(e)}
@@ -1629,7 +1651,7 @@ function updHud(dt){
     const out=outside(pl.pos)&&pl.alive&&!pl.bus&&!(pl.drop&&pl.pos.y>terrainH(pl.pos.x,pl.pos.z)+60);$('stormv').style.opacity=out?1:0;if(grade)grade.uniforms.uStorm.value=out?1:0;}
   drawCompass();drawMini();if(!$('bigmap').hidden)drawBig();
 }
-function endGame(){
+function endGame(){if(pl.kc){pl.kc=null;$('kcam').hidden=true;document.body.classList.remove('kc-on')}
   const win=teamAlive(pl.team);pl.spec=false;pl.specFor=null;$('specl').hidden=true;state='over';try{document.exitPointerLock()}catch(e){}
   const place=win?1:bots.filter(b=>b.alive).length+1;
   $('otitle').textContent=win?'#1 Victory':'Eliminated';
@@ -2307,12 +2329,12 @@ function loop(now){
         const piv=new V3(m.pos.x,m.pos.y+1.6,m.pos.z),off=pl.specP.clone().sub(piv),len=off.length();off.normalize();const h=castRay(piv,off,len,solids);
         cam.position.copy(piv).addScaledVector(off,h?Math.max(.4,h.distance-.25):len);cam.lookAt(piv);vmRoot.visible=false;
         const sl=$('specl');sl.hidden=false;sl.textContent='Spectating '+m.name+' · HP '+Math.max(0,Math.ceil(m.hp))}else{$('specl').hidden=true;checkWin()}}else if(!$('specl').hidden&&!pl.bus&&!pl.down)$('specl').hidden=true;
-    updTags();if(dinds.size){updDinds();for(const e of dinds.values())e.t-=dt}
+    if(pl.kc)killcam(dt);updTags();if(dinds.size){updDinds();for(const e of dinds.values())e.t-=dt}
     if(pl.bus){const bp=BUS.mesh.position,pp=Math.max(-1.2,Math.min(.9,pl.pitch)),cp=Math.cos(pp),fd=new V3(-Math.sin(pl.yaw)*cp,Math.sin(pp),-Math.cos(pl.yaw)*cp);cam.position.set(bp.x-fd.x*26,bp.y+5-fd.y*26,bp.z-fd.z*26);cam.lookAt(bp.x,bp.y+3,bp.z);vmRoot.visible=false;const sl=$('specl');sl.hidden=false;sl.textContent=`On the bus · Space to jump · ${Math.max(0,Math.ceil(BUS.len-BUS.t))}s`}
     sun.position.copy(pl.pos).addScaledVector(SUN,160);sun.target.position.copy(pl.pos);
   }
   else if(state==='over'){for(const b of bots)if(!b.alive&&b.dieT>0)updBot(b,dt);updAvatar(dt)}
-  sky.position.copy(cam.position);camU.value.copy(cam.position);
+  sky.position.copy(cam.position);camU.value.copy(cam.position);terrLod();
   updFx(dt);drawPings(dt);if(state!=='menu')cullProps();else{for(const c of PCH)c.im.visible=true;for(const t of TOWNM)t.m.visible=true;if(scene.fog.far!==FOGF){scene.fog.near=FOGN;scene.fog.far=FOGF;cam.far=1200;cam.updateProjectionMatrix()}}
   if(++perf.f%(perf.shEvery||2)===0||state==='menu')ren.shadowMap.needsUpdate=true;adaptRes(now);if(!(state==='menu'&&!$('menu').hidden))render();
 }
