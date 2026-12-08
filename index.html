@@ -1311,7 +1311,7 @@ function shootOnce(w){
   if(NET.match&&NET.shEnd&&!d.proj){const vb=[...acc.keys()][0];netEv({e:'sh',s:pl.nid,f:arr(mz),to:arr(NET.shEnd),k:w.k,v:vb&&vb.human?vb.nid:undefined})}
   if(hitAny){hitmark(head);pl.stats.hits++;if(head){pl.stats.heads++;track('heads')}}
   {const A=AIM[w.k],m=(ads?.65:1)*(pl.crouch?.75:1);vs.kick=1;vs.kickR=A.rv*8+.04;if(time-(pl.lastShot||-9)>.38)pl.sprayN=0;pl.lastShot=time;const n_=pl.sprayN++,seed=w.k.length*1.7;
-   vs.kick=Math.min(1.4,(vs.kick||0)+.6);vs.fire=0;vs.fireType=A.fire;vs.fsnd=0}
+   vs.kick=Math.min(1.4,(vs.kick||0)+.6);pl.kickP=Math.min(.065,(pl.kickP||0)+A.rv*m*.5);pl.kickT=.045;vs.fire=0;vs.fireType=A.fire;vs.fsnd=0}
   vmFlash.visible=true;vmFlash.rotation.z=Math.random()*6;vmFlash.scale.setScalar(d.pel>1||d.proj?1.6:w.k==='sniper'||w.k==='handcannon'?1.4:1);vmFlashL.position.copy(vmMuz?vmMuz.getWorldPosition(new V3()):vmRoot.position);vmFlashL.intensity=3;
   flashL.position.copy(mz);flashL.intensity=3;setTimeout(()=>{vmFlash.visible=false;flashL.intensity=0;vmFlashL.intensity=0},45);
   if(w.mag===0&&pl.ammo[AT[w.k]]>0)setTimeout(reload,220);
@@ -1353,7 +1353,7 @@ function shockwave(p,owner,vis){const R_=8.5;emit('add',p.clone(),1,{col:HDR(2.5
   let t=0;const iv=setInterval(()=>{t+=.03;ring.scale.setScalar(1+t*30);ring.material.opacity=Math.max(0,.9-t*2.4);if(t>.4){clearInterval(iv);scene.remove(ring);ring.geometry.dispose()}},30);
   const s=spatial(p,90,8);if(s){nz(260,.6,.8,{dest:s.dest,f2:60});nz(1800,.3,.35,{dest:s.dest,type:'bandpass',f2:300})}if(Math.hypot(p.x-pl.pos.x,p.z-pl.pos.z)<30)shake=Math.max(shake,.6);
   if(vis)return;
-  const push=(e,dx,dz,d)=>{const k=1-d/R_,l=Math.hypot(dx,dz)||1;return [dx/l*22*k+(dx?0:0),15+11*k,dz/l*22*k]};
+  const push=(e,dx,dz,d)=>{const k=1-d/R_,l=Math.hypot(dx,dz)||1;return [dx/l*36*k,19+13*k,dz/l*36*k]};
   if(pl.alive&&!pl.bus){const dx=pl.pos.x-p.x,dz=pl.pos.z-p.z,d=Math.hypot(dx,dz,pl.pos.y-p.y);if(d<R_){const [vx,vy,vz]=push(pl,dx,dz,d);pl.vel.x+=vx;pl.vel.z+=vz;pl.vel.y=Math.max(pl.vel.y,vy);pl.onG=false;pl.launched=true;pl.slide=0;pl.sjump=false}}
   for(const b of bots){if(!b.alive||b.bus)continue;const dx=b.pos.x-p.x,dz=b.pos.z-p.z,d=Math.hypot(dx,dz,b.pos.y-p.y);if(d>=R_)continue;const [vx,vy,vz]=push(b,dx,dz,d);
     if(b.remote){if(netLocal(owner))netEv({e:'push',v:b.nid,x:r2(vx),y:r2(vy),z:r2(vz)})}else{b.drop=true;b.vy=vy;b.dvx=vx*.8;b.dvz=vz*.8;setAnim(b,'Fall',.1)}}
@@ -1541,7 +1541,8 @@ function camUpdate(dt){
   // strafe lean, landing dip, light run bob
   const lat=Math.cos(pl.yaw)*pl.vel.x-Math.sin(pl.yaw)*pl.vel.z;vs.roll=(vs.roll||0)+((pl.onG&&!pl.drop?-lat*.0028:0)-(vs.roll||0))*Math.min(1,dt*6);
   const bob=pl.onG&&!pl.drop&&pl.slide<=0?Math.min(1,spd/10.5)*(1-a*.8):0;
-  cam.rotation.set(pl.pitch+ny+Math.sin(vs.t*1.3)*.0035*br-vs.land*.035+vs.hurt*.02+Math.abs(Math.sin(pl.bob))*.004*bob,pl.yaw+nx+Math.sin(vs.t*.9)*.0045*br,-vs.slide*.07+vs.roll+Math.sin(pl.bob)*.0035*bob);
+  pl.kickT=(pl.kickT||0)-dt;if(pl.kickT<=0&&pl.kickP)pl.kickP=pl.kickP<1e-4?0:pl.kickP*Math.exp(-15*dt);if(!pl.alive)pl.kickP=0;
+  cam.rotation.set(pl.pitch+(pl.kickP||0)+ny+Math.sin(vs.t*1.3)*.0035*br-vs.land*.035+vs.hurt*.02+Math.abs(Math.sin(pl.bob))*.004*bob,pl.yaw+nx+Math.sin(vs.t*.9)*.0045*br,-vs.slide*.07+vs.roll+Math.sin(pl.bob)*.0035*bob);
   const vy=Math.abs(pl.vel.y),base=80,fl=pl.drop?Math.min(14,Math.max(0,(-pl.vel.y-8)*.5)):!pl.onG?Math.min(6,Math.max(0,vy-9)*.4):0;
   const fovH=base+vs.sprint*7+vs.slide*9+fl+vs.fk*14+Math.max(0,Math.min(6,(spd-11)*1.2));
   const ae=a*a*(3-2*a),fov=fovH+(w&&A?(w.d.fov-fovH)*ae:0);
