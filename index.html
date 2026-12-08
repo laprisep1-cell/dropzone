@@ -1869,11 +1869,15 @@ function buildAvatar(){if(av)scene.remove(av.root);const root=new THREE.Group(),
   av={root,model,mixer,acts,anim:null,hand:model.getObjectByName('handR'),chest:model.getObjectByName('chest'),gun:null,muz:null};setAnim(av,'Idle',0);root.visible=false;scene.add(root);avGun()}
 function avGun(){if(!av)return;if(av.gun)av.gun.parent.remove(av.gun);av.gun=null;av.muz=null;const w=cur();const g=pl.item?(pl.item==='pad'?padT:lootT[pl.item==='med'?'med':'armor']).clone(true):pl.pick?pickT.clone(true):w?weaponModel(w.k,true):null;if(g&&pl.item)g.scale.setScalar(pl.item==='pad'?.3:.6);if(!g)return;
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.quaternion.copy(HANDQ);g.position.copy(HANDP);av.hand.add(g);av.gun=g;if(w)av.muz=g.getObjectByName(w.k+'_muzzle')}
-function updAvatar(dt){if(!av)return;const show=thirdP&&state!=='menu';av.root.visible=show;if(!show)return;
-  av.root.position.copy(pl.pos);av.root.rotation.y=pl.yaw;const spd=Math.hypot(pl.vel.x,pl.vel.z);
+let AIMS=1;function updAvatar(dt){if(!av)return;av.aimF=av.aimF||0;const show=thirdP&&state!=='menu';av.root.visible=show;if(!show)return;
+  av.root.position.copy(pl.pos);
+  // aim at the point under the crosshair: body yaws to it, spine+chest bend the full pitch so the gun lines up
+  let aY=pl.yaw,aP=pl.pitch;if(pl.alive&&!pl.drop&&!pl.bus){if(++av.aimF%3===0||!av.aimT){cam.getWorldDirection(tmp);const h=castRay(cam.position,tmp,220,solids);av.aimT=(av.aimT||new V3()).copy(h?h.point:cam.position.clone().addScaledVector(tmp,220))}
+    const T=av.aimT,cx=pl.pos.x,cy=pl.pos.y+1.45,cz=pl.pos.z,hx=T.x-cx,hz=T.z-cz,hd=Math.hypot(hx,hz);if(hd>1.2){aY=Math.atan2(-hx,-hz);aP=Math.atan2(T.y-cy,hd)}}
+  {let d=aY-pl.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));aY=pl.yaw+Math.max(-.6,Math.min(.6,d))}av.root.rotation.y=aY;av.aimP=Math.max(-1.3,Math.min(1.3,aP));const spd=Math.hypot(pl.vel.x,pl.vel.z);
   let a='Idle';if(!pl.alive)a='Die';else if(pl.drop)a='Fall';else if(pl.slide>0||(pl.crouch&&spd<1))a='Crouch';else if(pl.crouch&&av.acts.CrouchWalk)a='CrouchWalk';else if(spd>.8)a='Run';
   setAnim(av,a,.15);if(a==='CrouchWalk'){const fwd=-Math.sin(pl.yaw)*pl.vel.x-Math.cos(pl.yaw)*pl.vel.z;av.acts.CrouchWalk.timeScale=(fwd<-.3?-1:1)*Math.max(.7,spd/2.6)}if(a==='Run'){const fwd=-Math.sin(pl.yaw)*pl.vel.x-Math.cos(pl.yaw)*pl.vel.z;av.acts.Run.timeScale=(fwd<-.5?-1:1)*Math.max(.6,spd/5.5)*(pl.crouch?.7:1)}
-  av.mixer.update(dt);if(pl.alive&&!pl.drop)av.chest.rotateX(-pl.pitch*.6);
+  av.mixer.update(dt);if(pl.alive&&!pl.drop){av.spine=av.spine||av.model.getObjectByName('spine');if(av.spine)av.spine.rotateX(AIMS*av.aimP*.4);av.chest.rotateX(AIMS*av.aimP*.6)}
   if(pl.pick&&swingT<.6&&pl.alive){av.ua=av.ua||av.model.getObjectByName('upperarmR');av.fa=av.fa||av.model.getObjectByName('forearmR');const t=swingT,E=v=>v*v*(3-2*v);let wu=0,st=0;
     if(t<.13)wu=E(t/.13);else if(t<.21){const v=(t-.13)/.08;wu=1-v;st=v*v}else st=1-E((t-.21)/.39);
     if(av.ua)av.ua.rotateX(-2.4*wu+1.2*st);if(av.fa)av.fa.rotateX(-.9*wu+.3*st);av.chest.rotateY(.5*wu*(pl.swSide||1)-.6*st*(pl.swSide||1))}}
@@ -2052,7 +2056,7 @@ d.addEventListener('mousedown',e=>e.stopPropagation());d.addEventListener('drags
 function toast(txt,col){const e=document.createElement('div');e.textContent=txt;e.style.borderColor='#'+(col||0xffffff).toString(16).padStart(6,'0');const box=$('ptoast');box.append(e);while(box.children.length>4)box.firstChild.remove();setTimeout(()=>e.remove(),2300)}
 let invOpen=false,invSel=0,invDrag=null;
 const AICO={light:'▮',medium:'▮▮',heavy:'▰',shells:'◖',rockets:'➤'};
-function openInv(o){if(o===invOpen)return;invOpen=o;$('inv').hidden=!o;if(o){mouseDown=false;ads=false;invSel=Math.max(0,pl.slots[pl.cur]?pl.cur:pl.slots.findIndex(s=>s));renderInv();if(document.pointerLockElement)document.exitPointerLock()}else{lock(true);const w=Math.max(0,1170-(performance.now()-lastUnlock));if(w>0)setTimeout(()=>{if(!invOpen&&!locked&&state==='play'&&!paused)lock(true)},w);setTimeout(()=>{if(!invOpen&&!locked&&state==='play'&&!paused)lock(true)},w+400)}}
+function openInv(o){if(o===invOpen)return;invOpen=o;$('inv').hidden=!o;if(!o)invDragKill();if(o){mouseDown=false;ads=false;invSel=Math.max(0,pl.slots[pl.cur]?pl.cur:pl.slots.findIndex(s=>s));renderInv();if(document.pointerLockElement)document.exitPointerLock()}else{lock(true);const w=Math.max(0,1170-(performance.now()-lastUnlock));if(w>0)setTimeout(()=>{if(!invOpen&&!locked&&state==='play'&&!paused)lock(true)},w);setTimeout(()=>{if(!invOpen&&!locked&&state==='play'&&!paused)lock(true)},w+400)}}
 function invDetail(s){const e=$('invDet');if(!s){e.innerHTML='<div class="dh" style="background:#3a4560"><small>Empty slot</small><b>Nothing here</b></div>';return}
   if(s.t==='gun'){const w=s.d,r=s.r,dpsh=w.dmg*(w.pel||1)*(w.burst||1)/w.rate;
     e.innerHTML=`<div class="dh" style="${rbg(r)}"><small>${RNAME[r]} | ${ANAME[AT[s.k]]}</small><b>${w.name}</b></div><div class="dps"><span>DPS</span><span>${dpsh.toFixed(1)}</span></div>`+
@@ -2071,9 +2075,11 @@ function invSwap(a_,i,sel){{const invSel_=a_;const invSelOld=invSel;invSel=invSe
       if(!pl.pick){const c=pl.slots[pl.cur];if(!c){const n=pl.slots.findIndex(x=>x);if(n>=0){pl.cur=n}else pl.pick=true}pl.item=pl.slots[pl.cur]&&pl.slots[pl.cur].t==='item'?pl.slots[pl.cur].k:null;buildVM()}renderSlots()}
     invSel=i;renderInv()}}
 function dropAmmo(t){const n=pl.ammo[t];if(!n||!pl.alive)return;NETB=1;setTimeout(()=>NETB=0,0);pl.ammo[t]=0;let left=n;while(left>0){const q=Math.min(left,ABOX[t]);left-=q;const x=pl.pos.x-Math.sin(pl.yaw)*1.4+(Math.random()-.5),z=pl.pos.z-Math.cos(pl.yaw)*1.4+(Math.random()-.5),lo=makeLoot('ammo',x,z,t,groundH(x,z,pl.pos.y+.4));lo.amt=q}pl.noAuto=1.5;sfx('cloth',{vol:.5});renderInv()}
-addEventListener('mousemove',e=>{const d=invDrag;if(!d||!invOpen)return;if(!d.on&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>6){d.on=true;$('inv').classList.add('drag');const g=document.createElement('div');g.className=d.el.className.replace(/\b(sel|swp)\b/g,'')+' ghost';g.style.cssText=d.el.getAttribute('style')||'';g.innerHTML=d.el.innerHTML;$('inv').append(g);d.g=g}
+function invDragKill(){document.querySelectorAll('#inv .ghost').forEach(g=>g.remove());$('inv').classList.remove('drag');if(invDrag)invDrag.done=true;setTimeout(()=>invDrag=null,0)}
+addEventListener('blur',invDragKill);
+addEventListener('mousemove',e=>{const d=invDrag;if(!d)return;if(!invOpen||(d.on&&e.buttons===0)){invDragKill();return}if(!d.on&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>6){d.on=true;$('inv').classList.add('drag');const g=document.createElement('div');g.className=d.el.className.replace(/\b(sel|swp)\b/g,'')+' ghost';g.style.cssText=d.el.getAttribute('style')||'';g.innerHTML=d.el.innerHTML;$('inv').append(g);d.g=g}
   if(d.g){d.g.style.left=e.clientX+'px';d.g.style.top=e.clientY+'px'}});
-addEventListener('mouseup',e=>{const d=invDrag;if(!d)return;if(!d.on){invDrag=null;return}d.done=true;setTimeout(()=>invDrag=null,0);if(d.g)d.g.remove();$('inv').classList.remove('drag');
+addEventListener('mouseup',e=>{const d=invDrag;if(!d)return;if(!d.on){invDrag=null;return}invDragKill();if(!invOpen)return;
   const el=document.elementFromPoint(e.clientX,e.clientY),slot=el&&el.closest('#invEq .it'),inUI=el&&el.closest('#inv .side,#inv .det,#inv .bar');
   if(d.src.i!=null){if(slot){const j=+slot.dataset.i;if(j!==d.src.i)invSwap(d.src.i,j,true)}else if(!inUI)dropSlot(d.src.i)}else if(!inUI)dropAmmo(d.src.t)});
 function dropSlot(i){const s=pl.slots[i];if(!s||!pl.alive)return;NETB=1;setTimeout(()=>NETB=0,0);cancelUse();const ox=()=>pl.pos.x-Math.sin(pl.yaw)*1.4+(Math.random()-.5)*.8,oz=()=>pl.pos.z-Math.cos(pl.yaw)*1.4+(Math.random()-.5)*.8,oy=(x,z)=>groundH(x,z,pl.pos.y+.4);
