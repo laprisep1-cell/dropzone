@@ -2035,7 +2035,7 @@ function netMsg(m){switch(m.t){
   case 'welcome':NET.id=m.id;netStatus('on');break;
   case 'party':if(m.none){NET.party=null;NET.queued=false;NET.q=null;renderParty();break}NET.party=m;NET.queued=!!m.queued;if(!m.queued)NET.q=null;if(m.mode&&m.members.length>1)NET.mode=m.mode;syncMode();renderParty();break;
   case 'qstat':NET.q=m;updPlayBtn();break;
-  case 'acct':NET.stats=m.stats;cloudIn(m.save);break;
+  case 'acct':NET.stats=m.stats;{const u=$('myuid');if(u&&m.stats&&m.stats.uid)u.textContent='#'+m.stats.uid}cloudIn(m.save);break;
   case 'lb':renderLb(m);break;
   case 'lobby':NET.lobby=m.none?null:m;renderLobby();break;
   case 'err':toast(m.msg,0xff6a4a);break;
@@ -2306,12 +2306,12 @@ function cloudIn(sv){const lt=+(localStorage.getItem('dz-ts')||0);
   sessionStorage.removeItem('dz-force');cloudState='synced';cloudUI();if(!sv||(sv.ts||0)<lt)cloudPush()}
 function cloudUI(){const e=$('cloudst');if(e)e.textContent=cloudState==='synced'?'Cloud save: synced ✓':'Cloud save: local only (go online to sync)'}
 {const ctl=$('ctlbtn');if(ctl){const w=document.createElement('div');w.className='row';w.style.cssText='flex-wrap:wrap;gap:8px';
-  w.innerHTML='<span class="ol">Save code</span><input id="savecode" readonly style="flex:1;min-width:180px;font:700 15px monospace;padding:6px;border-radius:4px;border:0;background:#0b2a7a;color:#fff"><button class="btn sec" id="savecopy" style="padding:6px 12px"><span>Copy</span></button><input id="saveload" placeholder="Paste code from another device" style="flex:1;min-width:180px;padding:6px;border-radius:4px;border:0"><button class="btn sec" id="saverest" style="padding:6px 12px"><span>Restore</span></button><div id="cloudst" style="width:100%;font-size:14px;opacity:.8"></div>';
+  w.innerHTML='<span class="ol">User ID</span><b id="myuid" style="flex:1;font-size:18px">'+(NET.stats&&NET.stats.uid?'#'+NET.stats.uid:'(go online to get one)')+'</b><div style="width:100%;height:0"></div><span class="ol" title="Private key for your progress, do not share it">Secret save code</span><input id="savecode" readonly style="flex:1;min-width:180px;font:700 15px monospace;padding:6px;border-radius:4px;border:0;background:#0b2a7a;color:#fff"><button class="btn sec" id="savecopy" style="padding:6px 12px"><span>Copy</span></button><input id="saveload" placeholder="Paste code from another device" style="flex:1;min-width:180px;padding:6px;border-radius:4px;border:0"><button class="btn sec" id="saverest" style="padding:6px 12px"><span>Restore</span></button><div id="cloudst" style="width:100%;font-size:14px;opacity:.8"></div>';
   ctl.before(w);$('savecode').value=ACCT;cloudUI();
   $('savecopy').onclick=()=>{try{navigator.clipboard.writeText(ACCT)}catch(e){}$('savecode').select()};
   $('saverest').onclick=()=>{const c=$('saveload').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<8||c===ACCT)return;try{localStorage.setItem('dz-acct',c);localStorage.removeItem('dz-ts')}catch(e){}sessionStorage.removeItem('dz-cl');sessionStorage.setItem('dz-force','1');location.reload()}}}
-function renderLb(m){const t=$('lbt');if(!t)return;t.innerHTML='<tr><th>#</th><th>Player</th><th>Wins</th><th>Kills</th><th>Matches</th></tr>';const me=myName();
-  (m.wins||[]).forEach((r,i)=>{const tr=document.createElement('tr');if(r.name===me)tr.className='me';for(const v of [i+1,r.name,r.wins,r.kills,r.matches]){const td=document.createElement('td');td.textContent=v;tr.append(td)}t.append(tr)});$('lbsub').textContent=(m.wins||[]).length?'Top players by wins on this server':'No matches recorded yet — go win one!'}
+function renderLb(m){const t=$('lbt');if(!t)return;t.innerHTML='<tr><th>#</th><th>Player</th><th>Wins</th><th>Kills</th><th>Matches</th></tr>';const myUid=NET.stats&&NET.stats.uid;
+  (m.wins||[]).forEach((r,i)=>{const tr=document.createElement('tr');if(myUid&&r.uid===myUid)tr.className='me';[i+1,r.name,r.wins,r.kills,r.matches].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===1&&r.uid){const sm=document.createElement('small');sm.textContent=' #'+r.uid;sm.style.opacity=.55;td.append(sm)}tr.append(td)});t.append(tr)});$('lbsub').textContent=(m.wins||[]).length?'Top players by wins on this server':'No matches recorded yet — go win one!'}
 function renderLocalLb(){const t=$('lbt');t.innerHTML='<tr><th>Your records (offline)</th><th></th></tr>';for(const [k,v] of [['Wins',recs.wins],['Matches',recs.games],['Best kills',recs.best],['Level',lvlInfo(PROG.xp).l],['Total XP',PROG.xp]]){const tr=document.createElement('tr');for(const x of [k,v]){const td=document.createElement('td');td.textContent=x;tr.append(td)}t.append(tr)}}
 
 /* ---------- touch controls (phones/tablets): joystick, drag to look, action buttons ---------- */
