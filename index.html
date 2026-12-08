@@ -1211,7 +1211,7 @@ function curSpread(w){const d=w.d,P=pl,mv=Math.hypot(P.vel.x,P.vel.z),shot=d.pel
   let sp=d.spread*(ads?(shot?.72:.4):1)*(mv>2&&!P.crouch?1+Math.min(1,mv/7)*(shot?.35:.8):1)*(P.onG?1:shot?1.6:2.4)*(P.crouch&&P.slide<=0?(shot?.85:.62):1)*(P.slide>0?1.4:1);
   if((w.k==='sniper'||w.k==='hunting')&&!ads)sp=.05;
   if(ads&&(w.k==='sniper'||w.k==='hunting'||w.k==='dmr'||w.k==='rocket'||w.k==='grenadel'))return 0;
-  if(!shot&&!d.proj){sp*=1+(P.bloom||0)*(d.auto?1.6:1.1);if(ads&&(P.bloom||0)<.06&&mv<2&&P.onG)sp*=.15}
+  if(!shot&&!d.proj){sp*=.3*(1+(P.bloom||0)*(d.auto?.7:.5));sp=Math.min(sp,.02);if(ads&&(P.bloom||0)<.1&&mv<2&&P.onG)sp*=.1}
   return sp}
 function shootOnce(w){
   if(w.mag<=0)return;w.mag--;const d=w.d;cam.updateMatrixWorld(true);pl.sprintLock=.6;alertBots(pl.pos,d.quiet?32:d.proj?150:w.k==='pistol'||w.k==='mpistol'?70:w.k==='sniper'||w.k==='hunting'?160:110,null);
@@ -1978,7 +1978,7 @@ function netMsg(m){switch(m.t){
   case 'welcome':NET.id=m.id;netStatus('on');break;
   case 'party':if(m.none){NET.party=null;NET.queued=false;NET.q=null;renderParty();break}NET.party=m;NET.queued=!!m.queued;if(!m.queued)NET.q=null;if(m.mode&&m.members.length>1)NET.mode=m.mode;syncMode();renderParty();break;
   case 'qstat':NET.q=m;updPlayBtn();break;
-  case 'acct':NET.stats=m.stats;break;
+  case 'acct':NET.stats=m.stats;cloudIn(m.save);break;
   case 'lb':renderLb(m);break;
   case 'lobby':NET.lobby=m.none?null:m;renderLobby();break;
   case 'err':toast(m.msg,0xff6a4a);break;
@@ -2204,6 +2204,22 @@ function matchXpAward(win,place,total){const S=pl.stats,parts=[[Math.round(gameT
  const ox=document.createElement('div');ox.id='oxp';const s1=$('ostats2');s1.parentNode.insertBefore(ox,s1.nextSibling);
  renderXp();renderCh()}
 let ACCT='';try{ACCT=localStorage.getItem('dz-acct')||'';if(!ACCT){ACCT=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('dz-acct',ACCT)}}catch(e){ACCT='a'+Math.random().toString(36).slice(2)}
+/* cloud save: every dz-* setting + progression is mirrored to the server account */
+const CLOUD_SKIP={'dz-acct':1,'dz-srv':1,'dz-ts':1};let cloudT=0,cloudState='local';
+function cloudPack(){const d={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('dz-')&&!CLOUD_SKIP[k])d[k]=localStorage.getItem(k)}}catch(e){}return d}
+function cloudPush(){clearTimeout(cloudT);cloudT=setTimeout(()=>{if(NET.status!=='on')return;netSend({t:'save',ts:+(localStorage.getItem('dz-ts')||0),data:cloudPack()});cloudState='synced';cloudUI()},1500)}
+{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){set.call(this,k,v);if(this===localStorage&&String(k).startsWith('dz-')&&!CLOUD_SKIP[k]){set.call(this,'dz-ts',String(Date.now()));cloudPush()}}}
+function cloudIn(sv){const lt=+(localStorage.getItem('dz-ts')||0);
+  const force=sessionStorage.getItem('dz-force');if(sv&&sv.data&&(force||(sv.ts||0)>lt)){let lp={},rp={};try{lp=JSON.parse(localStorage.getItem('dz-prog')||'{}');rp=JSON.parse(sv.data['dz-prog']||'{}')}catch(e){}
+    if(force||(rp.xp||0)>=(lp.xp||0)||!lt){sessionStorage.removeItem('dz-force');try{for(const k in sv.data)Storage.prototype.setItem.call(localStorage,k,sv.data[k]);localStorage.removeItem('dz-ts');Storage.prototype.setItem.call(localStorage,'dz-ts',String(sv.ts))}catch(e){}
+      if(state==='menu'&&!sessionStorage.getItem('dz-cl')){sessionStorage.setItem('dz-cl','1');location.reload();return}}}
+  sessionStorage.removeItem('dz-force');cloudState='synced';cloudUI();if(!sv||(sv.ts||0)<lt)cloudPush()}
+function cloudUI(){const e=$('cloudst');if(e)e.textContent=cloudState==='synced'?'Cloud save: synced ✓':'Cloud save: local only (go online to sync)'}
+{const ctl=$('ctlbtn');if(ctl){const w=document.createElement('div');w.className='row';w.style.cssText='flex-wrap:wrap;gap:8px';
+  w.innerHTML='<span class="ol">Save code</span><input id="savecode" readonly style="flex:1;min-width:180px;font:700 15px monospace;padding:6px;border-radius:4px;border:0;background:#0b2a7a;color:#fff"><button class="btn sec" id="savecopy" style="padding:6px 12px"><span>Copy</span></button><input id="saveload" placeholder="Paste code from another device" style="flex:1;min-width:180px;padding:6px;border-radius:4px;border:0"><button class="btn sec" id="saverest" style="padding:6px 12px"><span>Restore</span></button><div id="cloudst" style="width:100%;font-size:14px;opacity:.8"></div>';
+  ctl.before(w);$('savecode').value=ACCT;cloudUI();
+  $('savecopy').onclick=()=>{try{navigator.clipboard.writeText(ACCT)}catch(e){}$('savecode').select()};
+  $('saverest').onclick=()=>{const c=$('saveload').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<8||c===ACCT)return;try{localStorage.setItem('dz-acct',c);localStorage.removeItem('dz-ts')}catch(e){}sessionStorage.removeItem('dz-cl');sessionStorage.setItem('dz-force','1');location.reload()}}}
 function renderLb(m){const t=$('lbt');if(!t)return;t.innerHTML='<tr><th>#</th><th>Player</th><th>Wins</th><th>Kills</th><th>Matches</th></tr>';const me=myName();
   (m.wins||[]).forEach((r,i)=>{const tr=document.createElement('tr');if(r.name===me)tr.className='me';for(const v of [i+1,r.name,r.wins,r.kills,r.matches]){const td=document.createElement('td');td.textContent=v;tr.append(td)}t.append(tr)});$('lbsub').textContent=(m.wins||[]).length?'Top players by wins on this server':'No matches recorded yet — go win one!'}
 function renderLocalLb(){const t=$('lbt');t.innerHTML='<tr><th>Your records (offline)</th><th></th></tr>';for(const [k,v] of [['Wins',recs.wins],['Matches',recs.games],['Best kills',recs.best],['Level',lvlInfo(PROG.xp).l],['Total XP',PROG.xp]]){const tr=document.createElement('tr');for(const x of [k,v]){const td=document.createElement('td');td.textContent=x;tr.append(td)}t.append(tr)}}
