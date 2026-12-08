@@ -108,7 +108,7 @@ button{font:inherit;cursor:pointer;color:inherit}
   <section class="tpane" id="tab-settings" hidden><div class="phead"><h1 class="it">Settings</h1></div>
     <div class="set">
       <div class="row"><span class="ol">Bots (offline)</span><div class="seg" role="group" aria-label="Difficulty" id="dseg"><button data-d="easy" aria-pressed="false">Easy</button><button data-d="normal" aria-pressed="true">Normal</button><button data-d="hard" aria-pressed="false">Hard</button></div></div>
-      <div class="row"><span class="ol">Camera</span><div class="seg" role="group" aria-label="Camera" id="cseg"><button data-c="first" aria-pressed="true">First</button><button data-c="third" aria-pressed="false">Third</button></div></div>
+      <div class="row"><span class="ol">Camera</span><div class="seg" role="group" aria-label="Camera" id="cseg"><button data-c="first" aria-pressed="false">First</button><button data-c="third" aria-pressed="true">Third</button></div></div>
       <div class="row"><span class="ol">Graphics</span><div class="seg" role="group" aria-label="Graphics quality" id="qseg"><button data-q="high" aria-pressed="true">High</button><button data-q="low" aria-pressed="false">Low</button></div></div>
       <div class="row"><span class="ol">Sound icons</span><div class="seg" role="group" aria-label="Sound visuals" id="sseg"><button data-s="on" aria-pressed="true">On</button><button data-s="off" aria-pressed="false">Off</button></div></div>
       <div class="row"><label class="ol" for="vol">Volume</label><input type="range" id="vol" min="0" max="100" value="80"></div>
@@ -1672,7 +1672,7 @@ const OUTFITS=[
  {name:'Gold Rush',shirt:0xffc93c,vest:0x8a5a1c,pants:0x3a2a14,visor:0xfff23d,gl:[0xffc93c,0x3a2a14]},
  {name:'Phantom',shirt:0x7b2cbf,vest:0x240046,pants:0x10002b,visor:0xe0aaff,gl:[0x7b2cbf,0xe0aaff]}];
 let outfit=0;try{outfit=Math.max(0,Math.min(OUTFITS.length-1,+(localStorage.getItem('dz-outfit')||0)))}catch(e){}
-let thirdP=false;try{thirdP=localStorage.getItem('dz-cam')==='third'}catch(e){}
+let thirdP=true;try{thirdP=localStorage.getItem('dz-cam')!=='first'}catch(e){}
 let pickT=null;
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function paint(root,o){root.traverse(m=>{if(!m.isMesh)return;const n=m.material.name,c={Shirt:o.shirt,Vest:o.vest,Pants:o.pants,Canopy:o.gl[0],Canopy2:o.gl[1]}[n];
